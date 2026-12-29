@@ -40,7 +40,7 @@ const CHAMP4 = {
 
 const Bomber = {
   name: '폭탄 투척수',
-  info: '포물선 폭격형 · 체력 70',
+  info: `포물선 폭격형 · 체력 ${CHAMP4.maxHp}`,
   details() {
   const C = CHAMP4;
   const skillLines = [
