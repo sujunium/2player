@@ -17,6 +17,6 @@ const CONFIG = {
     p1: { left: "KeyA", right: "KeyD", jump: "KeyW",
       attack: "KeyF", skillQ: "KeyQ", skillE: "KeyE", ultimate: "KeyS" },
     p2: { left: "ArrowLeft", right: "ArrowRight", jump: "ArrowUp",
-      attack: "Enter", skillQ: "Slash", skillE: "ShiftRight", ultimate: "ArrowDown" },
+      attack: "Enter", skillQ: "Period", skillE: "Slash", ultimate: "ArrowDown" },
   },
 };

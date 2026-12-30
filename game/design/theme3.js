@@ -24,7 +24,7 @@ const BambooTheme = {
       ...layer,
       stalks: Array.from({ length: layer.count }, (_, i) => ({
         x: (i + rnd() * 0.8) * ((w + 200) / layer.count) - 100,
-        top: 850 + n * 60 + rnd() * 320,
+        top: 425 + n * 30 + rnd() * 160,
         gap: 74 + rnd() * 34, phase: rnd() * 6.28,
       })),
     }));
@@ -40,10 +40,10 @@ const BambooTheme = {
 
   paintSky(c, w, h) {
     const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#3f7fb5');        // 꼭대기: 하늘 (위에서 약 800px)
-    g.addColorStop(500 / h, '#7fb8d9');
-    g.addColorStop(850 / h, '#bfe3d8');
-    g.addColorStop(1300 / h, BAMBOO.mid);  // 아래로 갈수록 깊은 숲
+    g.addColorStop(0, '#3f7fb5');        // 꼭대기: 하늘 (위쪽)
+    g.addColorStop(250 / h, '#7fb8d9');
+    g.addColorStop(425 / h, '#bfe3d8');
+    g.addColorStop(650 / h, BAMBOO.mid);  // 아래로 갈수록 깊은 숲
     g.addColorStop(1, BAMBOO.deep);
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
@@ -58,7 +58,7 @@ const BambooTheme = {
       }
       c.fill();
     }
-    for (let y = 1500; y < h; y += 420) {  // 안개 띠
+    for (let y = 750; y < h; y += 420) {  // 안개 띠
       const fog = c.createLinearGradient(0, y, 0, y + 160);
       fog.addColorStop(0, 'rgba(220,239,196,0)');
       fog.addColorStop(0.5, 'rgba(220,239,196,0.3)');

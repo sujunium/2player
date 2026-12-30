@@ -18,7 +18,7 @@ const CHAMP3 = {
       diag: { box: { x: 8, y: -72, w: 54, h: 54 }, kb: { x: 170, y: -280 } },
     },
     // 2타: 종이 접기. 방향 지정형 투척 (자동 조준 없음)
-    throw: { damage: 5, speed: 520, range: 320, size: 18, kb: { x: 240, y: -170 } },
+    throw: { damage: 5, speed: 1020, range: 520, size: 18, kb: { x:0, y: 0 } },
   },
 
   // Q: 종이 표창을 여러 발 발사. 적 자동 조준 (발사 시점의 상대 위치로 방향 결정)
@@ -94,6 +94,7 @@ const Origami = {
     const p = CHAMP3.passive;
     const crit = Math.random() < p.critChance;
     const damage = crit ? base * p.critMult : base;
+    target._critNext = crit;  // 치명타면 노란색 피해량 표시
     Champ.damage(target, damage);  // 보호막 흡수 포함. 실제 체력은 이 순간 감소
     if (kb) Champ.knockback(target, kb, sign);
     Effects.spark(target.x, target.y - target.h / 2, f.color, sign);
@@ -526,7 +527,7 @@ const Origami = {
         } else if (p.type === 'text') {
           ctx.globalAlpha = Math.min(1, k * 1.5);
           ctx.fillStyle = '#ffe066';
-          ctx.font = 'bold 16px sans-serif';
+          ctx.font = 'bold 16px Pretendard, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('치명타!', p.x, p.y);
         } else if (p.type === 'fold') {

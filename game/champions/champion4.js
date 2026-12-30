@@ -12,8 +12,8 @@ const CHAMP4 = {
 
   // 일반 공격: 상대를 겨냥해 던지는 폭탄. 땅에 닿으면 0.5초 뒤 폭발, 사람에 닿으면 즉시 폭발
   attack: {
-    cd: 1.0, minDamage: 1, maxDamage: 3, vx: 330,
-    radius: 130, kb: { x: 260, y: -200 }, fuse: 0.5, r: 9,
+    cd: 0.5, minDamage: 1, maxDamage: 3, vx: 330,
+    radius: 130, kb: { x: 300, y: -300 }, fuse: 0.5, r: 9,
     color: '#FE7F2D', shake: 4,
   },
 

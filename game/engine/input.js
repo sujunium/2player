@@ -41,8 +41,10 @@ const Input = {
       attack: this.justPressed(k.attack),
       skillQ: this.justPressed(k.skillQ),
       skillQHeld: this.isDown(k.skillQ),  // 충전용
+      attackHeld: this.isDown(k.attack),
       skillE: this.justPressed(k.skillE),
       ultimate: this.justPressed(k.ultimate),
+      ultimateHeld: this.isDown(k.ultimate),
     };
   },
 };

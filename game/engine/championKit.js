@@ -2,7 +2,7 @@
 // Champion specific state stays on its own player object, never on the kit singleton.
 const ChampionKit = {
   createPlayer(kit, spawn, color, stats, extra = {}) {
-    return {
+    const p = {
       kit, x: spawn.x, y: spawn.y, w: stats.w, h: stats.h,
       vx: 0, vy: 0, kx: 0, facing: 1, onGround: false,
       hp: stats.maxHp, maxHp: stats.maxHp, color, spawn,
@@ -11,6 +11,55 @@ const ChampionKit = {
       shots: [], fx: [],
       ...extra,
     };
+    // 모든 챔피언이 피해량 표시를 자동으로 쓰도록 hp/shield 를 감싼다.
+    // 공격 코드는 target.hp / target.shield 를 직접 바꾸므로 여기서 변화를 감지한다.
+    const state = { hp: p.hp, shield: 0, pendingAbsorb: 0 };
+    Object.defineProperty(p, 'hp', {
+      enumerable: true, configurable: true,
+      get() { return state.hp; },
+      set(v) {
+        const prev = state.hp;
+        let next = Math.max(0, v);
+        if (next < prev && p._noDamage) return;
+        if (next < prev && p.dmgReduceTime > 0 && p.dmgReduce > 0) {
+          const loss = prev - next;
+          next = Math.max(0, prev - loss * (1 - p.dmgReduce));
+        }
+        state.hp = next;
+        if (next < prev) ChampionKit.flushDamage(p, prev - next, state);
+        else if (state.pendingAbsorb > 0.05) ChampionKit.flushDamage(p, 0, state);
+      },
+    });
+    Object.defineProperty(p, 'shield', {
+      enumerable: true, configurable: true,
+      get() { return state.shield; },
+      set(v) {
+        const prev = state.shield;
+        const next = Math.max(0, v);
+        if (next < prev && p._noDamage) return;
+        state.shield = next;
+        if (next < prev) state.pendingAbsorb += prev - next;
+      },
+    });
+    return p;
+  },
+
+  // 체력 감소(흔색)와 보호막으로 막힌 양(주황색)을 표시한다
+  flushDamage(target, hpLoss, state) {
+    const absorbed = state.pendingAbsorb;
+    state.pendingAbsorb = 0;
+    const crit = !!target._critNext;
+    target._critNext = false;
+    if (typeof DamageNumbers !== 'undefined') {
+      if (hpLoss > 0.05) DamageNumbers.spawn(target, hpLoss, { crit });
+      if (absorbed > 0.05) DamageNumbers.spawn(target, absorbed, { blocked: true });
+    }
+    if (typeof Effects !== 'undefined' && Effects.onHit) {
+      Effects.onHit(target, hpLoss, absorbed, { crit });
+    }
+    if (typeof DamageTracker !== 'undefined' && DamageTracker.onDamage) {
+      DamageTracker.onDamage(target, hpLoss, absorbed, { crit });
+    }
   },
 
   defaults: {

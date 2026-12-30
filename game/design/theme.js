@@ -1,5 +1,6 @@
 // theme.js  — 맵 그래픽 (달밤의 옥상 공사장). 판정에는 영향 없음
-const PALETTE = { black: '#000000', navy: '#233D4D', orange: '#FE7F2D', white: '#EAECF0' };
+const PALETTE = { black: '#000000', navy: '#233D4D', orange: '#FE7F2D', white: '#EAECF0',
+  red: '#E03131', blue: '#3B82F6' };  // P1 빨강, P2 파랑
 
 const Theme = {
   PAD: 40,   // 화면 흔들림/시차용 배경 여유

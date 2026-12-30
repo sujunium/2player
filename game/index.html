@@ -3,7 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <title>2P 능력자 배틀</title>
+  <link rel="stylesheet" href="asset/fonts/web/static/pretendard-subset.css">
   <style>
+    /* 기본 글꼴: Pretendard (pretendard-subset.css) / 제목·강조용: SB Aggro (로컬 파일, 오프라인 가능) */
+    @font-face {
+      font-family: 'SB Aggro';
+      font-weight: 700;
+      src: url('asset/fonts/SBX_AGGRO_FONT_2026/Windows_TTF/SB_Aggro_B.ttf') format('truetype');
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SB Aggro';
+      font-weight: 500;
+      src: url('asset/fonts/SBX_AGGRO_FONT_2026/Windows_TTF/SB_Aggro_M.ttf') format('truetype');
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SB Aggro';
+      font-weight: 300;
+      src: url('asset/fonts/SBX_AGGRO_FONT_2026/Windows_TTF/SB_Aggro_L.ttf') format('truetype');
+      font-display: swap;
+    }
     body {
       margin: 0;
       background: #000;
@@ -17,6 +37,43 @@
       max-height: 96vh;
       background: #000;
     }
+
+    /* 피격 피해량 표시 */
+    .damage-number {
+      position: absolute;
+      font-family: 'Pretendard', sans-serif;
+      font-weight: 900;
+      color: #ff4d4d;
+      font-size: 24px;
+      line-height: 1;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      white-space: nowrap;
+      animation: dmgNormal 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+    .damage-number.crit {
+      color: #ffd43b;
+      font-size: 36px;
+      animation: dmgCrit 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+    /* 보호막 등으로 막혀 들어가지 않은 피해 */
+    .damage-number.blocked {
+      color: #ff9f1c;
+    }
+    @keyframes dmgNormal {
+      0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+      15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.25); }
+      30%  { transform: translate(-50%, -50%) scale(0.95); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% - 70px)) scale(1); }
+    }
+    @keyframes dmgCrit {
+      0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+      15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.8); }
+      30%  { transform: translate(calc(-50% + 2px), -50%) scale(1.4); }
+      45%  { transform: translate(calc(-50% - 2px), -50%) scale(1.5); }
+      60%  { transform: translate(calc(-50% + 1px), -50%) scale(1.5); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% - 90px)) scale(1.5); }
+    }
   </style>
 </head>
 <body>
@@ -25,31 +82,65 @@
   <!-- 의존 순서대로 로드한다. 아래 순서를 바꾸지 않는다. -->
   <!-- engine -->
   <script src="engine/config.js"></script>
+  <script src="engine/preferences.js"></script>
   <script src="engine/coords.js"></script>
   <script src="engine/camera.js"></script>
   <script src="engine/verticalCamera.js"></script>
   <script src="engine/input.js"></script>
   <script src="engine/championKit.js"></script>
   <script src="engine/world.js"></script>
+  <script src="engine/damageNumbers.js"></script>
   <!-- data -->
   <script src="maps/map1.js"></script>
   <script src="maps/map2.js"></script>
   <script src="maps/map3.js"></script>
+  <script src="maps/map4.js"></script>
+  <script src="maps/map5.js"></script>
+  <script src="maps/map6.js"></script>
+  <script src="maps/map7.js"></script>
+  <script src="maps/map8.js"></script>
+  <script src="maps/map9.js"></script>
+  <script src="maps/map10.js"></script>
+  <script src="maps/map11.js"></script>
   <script src="maps/maps.js"></script>
   <script src="design/theme.js"></script>
   <script src="design/theme2.js"></script>
   <script src="design/theme3.js"></script>
+  <script src="design/theme4.js"></script>
+  <script src="design/theme5.js"></script>
+  <script src="design/theme6.js"></script>
+  <script src="design/theme7.js"></script>
+  <script src="design/theme8.js"></script>
+  <script src="design/theme9.js"></script>
+  <script src="design/theme10.js"></script>
+  <script src="design/theme11.js"></script>
   <script src="design/effects.js"></script>
+  <script src="design/championVisuals.js"></script>
   <script src="design/arenaView.js"></script>
   <script src="champions/champion1.js"></script>
   <script src="champions/champion2.js"></script>
   <script src="champions/champion3.js"></script>
   <script src="champions/champion4.js"></script>
   <script src="champions/champion5.js"></script>
+  <script src="champions/champion6.js"></script>
+<script src="champions/champion7.js"></script>
+  <script src="champions/champion8.js"></script>
+  <script src="champions/champion9.js"></script>
+  <script src="champions/champion10.js"></script>
+  <script src="champions/champion11.js"></script>
+  <script src="champions/champion12.js"></script>
+  <script src="champions/champion13.js"></script>
+  <script src="champions/champion14.js"></script>
+  <script src="champions/champion15.js"></script>
   <script src="champions/kits.js"></script>
   <!-- scenes -->
   <script src="engine/sceneManager.js"></script>
+  <script src="scenes/homeScene.js"></script>
+  <script src="scenes/preferencesScene.js"></script>
   <script src="scenes/selectScene.js"></script>
+  <script src="scenes/settingsScene.js"></script>
+  <script src="scenes/commandMapScene.js"></script>
+  <script src="scenes/resultScene.js"></script>
   <script src="scenes/battleScene.js"></script>
   <!-- entry -->
   <script src="main.js"></script>
