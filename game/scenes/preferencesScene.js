@@ -1,6 +1,20 @@
-// preferencesScene.js — 홈 화면 환경설정 (다크/라이트, BGM/효과음 볼륨, 테마, 시크릿 코드)
+// preferencesScene.js — 홈 화면 환경설정 (다크/라이트, BGM/효과음 볼륨, 테마, 시크릿 코드, 조작키 설정)
 // 인게임 외형/커맨드 맵 설정(SettingsScene)과 분리된 환경설정 화면이다.
 const PreferencesScene = {
+  KEY_ACTIONS: [
+    { id: 'left',     label: '왼쪽 이동' },
+    { id: 'right',    label: '오른쪽 이동' },
+    { id: 'jump',     label: '점프 / 위' },
+    { id: 'attack',   label: '기본 공격' },
+    { id: 'skillQ',   label: '스킬 Q' },
+    { id: 'skillE',   label: '스킬 E' },
+    { id: 'ultimate', label: '궁극기' },
+    { id: 'emote',    label: '감정표현' },
+  ],
+  tab: 'general', // 'general' | 'keys'
+  listening: null, // { who: 'p1'|'p2', action: string } | null
+  keyMsg: '',
+  keyMsgTimer: 0,
   click: null,
   dragging: null, // 'bgm' | 'sfx' | null
   codeInput: null,
@@ -11,6 +25,10 @@ const PreferencesScene = {
   enter() {
     canvas.width = CONFIG.screen.baseW;
     canvas.height = CONFIG.screen.baseH;
+    this.tab = 'general';
+    this.listening = null;
+    this.keyMsg = '';
+    this.keyMsgTimer = 0;
     this.click = null;
     this.dragging = null;
     this.codeMsg = '';
@@ -22,10 +40,10 @@ const PreferencesScene = {
     this._onDown = (e) => {
       const pt = this.toCanvasPoint(e);
       const ui = this.layout();
-      if (this.inRect(pt, this.hitPad(ui.bgmSlider, 10))) {
+      if (this.tab === 'general' && this.inRect(pt, this.hitPad(ui.bgmSlider, 10))) {
         this.dragging = 'bgm';
         this.applySlider('bgm', pt.x, ui.bgmSlider);
-      } else if (this.inRect(pt, this.hitPad(ui.sfxSlider, 10))) {
+      } else if (this.tab === 'general' && this.inRect(pt, this.hitPad(ui.sfxSlider, 10))) {
         this.dragging = 'sfx';
         this.applySlider('sfx', pt.x, ui.sfxSlider);
       } else {
@@ -43,11 +61,34 @@ const PreferencesScene = {
       this.dragging = null;
     };
     this._onResize = () => this.positionCodeInput();
+    this._onKeyDown = (e) => {
+      if (!this.listening) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === 'Escape') {
+        this.listening = null;
+        this.keyMsg = '조작키 변경을 취소했습니다.';
+        this.keyMsgTimer = 2.0;
+        Preferences.playUiBeep(360, 0.05);
+        return;
+      }
+      const { who, action } = this.listening;
+      Preferences.setKey(who, action, e.code);
+      this.listening = null;
+      const actionLabel = this.KEY_ACTIONS.find(a => a.id === action)?.label || action;
+      const dup = this.findDuplicateKey(who, action, e.code);
+      this.keyMsg = dup
+        ? `${who.toUpperCase()} · ${actionLabel} → [${Input.label(e.code)}] (주의: ${dup}와 중복)`
+        : `${who.toUpperCase()} · ${actionLabel} → [${Input.label(e.code)}] 저장됨`;
+      this.keyMsgTimer = 2.8;
+      Preferences.playUiBeep(dup ? 420 : 720, 0.07);
+    };
 
     canvas.addEventListener('mousedown', this._onDown);
     window.addEventListener('mousemove', this._onMove);
     window.addEventListener('mouseup', this._onUp);
     window.addEventListener('resize', this._onResize);
+    window.addEventListener('keydown', this._onKeyDown, true);
   },
 
   exit() {
@@ -55,7 +96,20 @@ const PreferencesScene = {
     window.removeEventListener('mousemove', this._onMove);
     window.removeEventListener('mouseup', this._onUp);
     window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('keydown', this._onKeyDown, true);
     this.unmountCodeInput();
+  },
+
+  findDuplicateKey(who, action, code) {
+    for (const w of ['p1', 'p2']) {
+      for (const a of this.KEY_ACTIONS) {
+        if (w === who && a.id === action) continue;
+        if (CONFIG.keys[w][a.id] === code) {
+          return `${w.toUpperCase()} ${a.label}`;
+        }
+      }
+    }
+    return null;
   },
 
   toCanvasPoint(e) {
@@ -77,6 +131,9 @@ const PreferencesScene = {
   layout() {
     const W = CONFIG.screen.baseW;
     return {
+      // 상단 탭
+      tabGeneral: { x: W / 2 - 196, y: 58, w: 188, h: 30 },
+      tabKeys:    { x: W / 2 + 8,   y: 58, w: 188, h: 30 },
       // 좌측 카드: 화면 모드 & 테마
       darkBtn:  { x: 56,  y: 132, w: 184, h: 46 },
       lightBtn: { x: 252, y: 132, w: 184, h: 46 },
@@ -93,8 +150,15 @@ const PreferencesScene = {
       // 하단 카드: 시크릿 코드
       codeBox:    { x: 180, y: 404, w: 460, h: 40 },
       codeSubmit: { x: 656, y: 404, w: 124, h: 40 },
+      // 조작키 설정 탭
+      keyBtn(who, row) {
+        const x = who === 'p1' ? 276 : 700;
+        return { x, y: 140 + row * 41, w: 180, h: 32 };
+      },
+      resetKeysBtn: { x: W / 2 - 230, y: 478, w: 200, h: 44 },
       // 돌아가기
       backBtn: { x: W / 2 - 110, y: 478, w: 220, h: 44 },
+      backBtnKeys: { x: W / 2 + 10, y: 478, w: 220, h: 44 },
     };
   },
 
@@ -129,12 +193,17 @@ const PreferencesScene = {
 
   positionCodeInput() {
     if (!this.codeInput) return;
+    const el = this.codeInput;
+    if (this.tab !== 'general') {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'block';
     const r = canvas.getBoundingClientRect();
     const sx = r.width / canvas.width;
     const sy = r.height / canvas.height;
     const box = this.layout().codeBox;
     const p = Preferences.getPalette();
-    const el = this.codeInput;
     el.style.left = `${r.left + box.x * sx}px`;
     el.style.top = `${r.top + box.y * sy}px`;
     el.style.width = `${box.w * sx}px`;
@@ -171,17 +240,66 @@ const PreferencesScene = {
   update(dt) {
     this.positionCodeInput();
     if (this.msgTimer > 0) this.msgTimer = Math.max(0, this.msgTimer - dt);
+    if (this.keyMsgTimer > 0) this.keyMsgTimer = Math.max(0, this.keyMsgTimer - dt);
 
     const click = this.click;
     this.click = null;
 
-    if (Input.justPressed('Escape')) {
+    if (!this.listening && Input.justPressed('Escape')) {
       SceneManager.change(HomeScene);
       return;
     }
 
     if (!click) return;
     const ui = this.layout();
+
+    if (this.inRect(click, ui.tabGeneral)) {
+      this.tab = 'general';
+      this.listening = null;
+      Preferences.playUiBeep(520, 0.05);
+      return;
+    }
+    if (this.inRect(click, ui.tabKeys)) {
+      this.tab = 'keys';
+      this.listening = null;
+      Preferences.playUiBeep(620, 0.05);
+      return;
+    }
+
+    if (this.tab === 'keys') {
+      if (this.inRect(click, ui.resetKeysBtn)) {
+        this.listening = null;
+        Preferences.resetKeys();
+        this.keyMsg = '조작키를 기본값으로 초기화했습니다.';
+        this.keyMsgTimer = 2.5;
+        Preferences.playUiBeep(520, 0.07);
+        return;
+      }
+      if (this.inRect(click, ui.backBtnKeys)) {
+        this.listening = null;
+        Preferences.playUiBeep(480, 0.05);
+        SceneManager.change(HomeScene);
+        return;
+      }
+      for (const who of ['p1', 'p2']) {
+        for (let i = 0; i < this.KEY_ACTIONS.length; i++) {
+          const rect = ui.keyBtn(who, i);
+          if (this.inRect(click, rect)) {
+            const action = this.KEY_ACTIONS[i].id;
+            if (this.listening && this.listening.who === who && this.listening.action === action) {
+              this.listening = null;
+            } else {
+              this.listening = { who, action };
+              this.keyMsg = `${who.toUpperCase()} · ${this.KEY_ACTIONS[i].label}에 할당할 키를 누르세요 (Esc 취소)`;
+              this.keyMsgTimer = 10.0;
+            }
+            Preferences.playUiBeep(600, 0.05);
+            return;
+          }
+        }
+      }
+      return;
+    }
 
     if (this.inRect(click, ui.darkBtn)) {
       Preferences.setColorMode('dark');
@@ -267,11 +385,107 @@ const PreferencesScene = {
     // 헤더
     ctx.textAlign = 'center';
     ctx.fillStyle = p.text;
-    ctx.font = 'bold 34px SB Aggro, Pretendard, sans-serif';
-    ctx.fillText('환경 설정', W / 2, 54);
-    ctx.fillStyle = p.textMuted;
-    ctx.font = '13px Pretendard, sans-serif';
-    ctx.fillText('화면 모드 · 테마 · 볼륨 · 시크릿 코드 (인게임 외형 설정은 선택/전투 중 [O] 키)', W / 2, 76);
+    ctx.font = 'bold 30px SB Aggro, Pretendard, sans-serif';
+    ctx.fillText('환경 설정', W / 2, 44);
+
+    // 탭 버튼
+    const drawTab = (rect, active, label) => {
+      ctx.fillStyle = active ? p.primary : p.surface;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 8) : ctx.rect(rect.x, rect.y, rect.w, rect.h);
+      ctx.fill();
+      ctx.lineWidth = active ? 2.5 : 1.5;
+      ctx.strokeStyle = active ? p.accent : p.border;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = active ? '#FFFFFF' : p.textMuted;
+      ctx.font = 'bold 14px Pretendard, sans-serif';
+      ctx.fillText(label, rect.x + rect.w / 2, rect.y + 20);
+    };
+    drawTab(ui.tabGeneral, this.tab === 'general', '일반 설정');
+    drawTab(ui.tabKeys, this.tab === 'keys', '조작키 설정');
+
+    if (this.tab === 'keys') {
+      // 조작키 설정 패널
+      const panelY = 98, panelH = 364;
+      const drawPlayerPanel = (x, w, title, who, accent) => {
+        ctx.fillStyle = p.surface;
+        ctx.fillRect(x, panelY, w, panelH);
+        ctx.strokeStyle = p.border;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, panelY, w, panelH);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = accent;
+        ctx.font = 'bold 17px SB Aggro, Pretendard, sans-serif';
+        ctx.fillText(title, x + 24, panelY + 30);
+
+        this.KEY_ACTIONS.forEach((act, i) => {
+          const btn = ui.keyBtn(who, i);
+          const isListening = this.listening && this.listening.who === who && this.listening.action === act.id;
+          ctx.textAlign = 'left';
+          ctx.fillStyle = p.text;
+          ctx.font = 'bold 14px Pretendard, sans-serif';
+          ctx.fillText(act.label, x + 24, btn.y + 21);
+
+          ctx.fillStyle = isListening ? p.accent : p.surfaceAlt;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 7) : ctx.rect(btn.x, btn.y, btn.w, btn.h);
+          ctx.fill();
+          ctx.lineWidth = isListening ? 3 : 1.5;
+          ctx.strokeStyle = isListening ? p.highlight : p.border;
+          ctx.stroke();
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = isListening ? '#111111' : p.text;
+          ctx.font = 'bold 14px Pretendard, sans-serif';
+          const label = isListening ? '키 입력... (Esc 취소)' : Input.label(CONFIG.keys[who][act.id]);
+          ctx.fillText(label, btn.x + btn.w / 2, btn.y + 21);
+        });
+      };
+
+      drawPlayerPanel(56, 420, 'P1 조작키', 'p1', '#38BDF8');
+      drawPlayerPanel(484, 420, 'P2 조작키', 'p2', '#FB7185');
+
+      // 안내/피드백 메시지
+      ctx.textAlign = 'center';
+      if (this.keyMsg && this.keyMsgTimer > 0) {
+        ctx.fillStyle = this.listening ? p.accent : '#10B981';
+        ctx.font = 'bold 13px Pretendard, sans-serif';
+        ctx.fillText(this.keyMsg, W / 2, 450);
+      } else {
+        ctx.fillStyle = p.textMuted;
+        ctx.font = '12px Pretendard, sans-serif';
+        ctx.fillText('바꿀 키 버튼을 클릭한 뒤 원하는 키보드를 누르세요 (자동 저장)', W / 2, 450);
+      }
+
+      // 기본값 초기화 버튼
+      ctx.fillStyle = p.surfaceAlt;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(ui.resetKeysBtn.x, ui.resetKeysBtn.y, ui.resetKeysBtn.w, ui.resetKeysBtn.h, 10) : ctx.rect(ui.resetKeysBtn.x, ui.resetKeysBtn.y, ui.resetKeysBtn.w, ui.resetKeysBtn.h);
+      ctx.fill();
+      ctx.strokeStyle = p.border;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = p.text;
+      ctx.font = 'bold 16px Pretendard, sans-serif';
+      ctx.fillText('기본값 초기화', ui.resetKeysBtn.x + ui.resetKeysBtn.w / 2, ui.resetKeysBtn.y + 28);
+
+      // 홈으로 돌아가기 버튼
+      ctx.fillStyle = p.primary;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(ui.backBtnKeys.x, ui.backBtnKeys.y, ui.backBtnKeys.w, ui.backBtnKeys.h, 10) : ctx.rect(ui.backBtnKeys.x, ui.backBtnKeys.y, ui.backBtnKeys.w, ui.backBtnKeys.h);
+      ctx.fill();
+      ctx.strokeStyle = p.accent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 18px Pretendard, sans-serif';
+      ctx.fillText('저장 · 홈으로 [Esc]', ui.backBtnKeys.x + ui.backBtnKeys.w / 2, ui.backBtnKeys.y + 28);
+      return;
+    }
 
     // 좌측 패널 (화면 모드 & 테마)
     ctx.fillStyle = p.surface;

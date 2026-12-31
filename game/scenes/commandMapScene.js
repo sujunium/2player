@@ -236,6 +236,8 @@ const CommandMapScene = {
 
     if (input.jump && f.onGround) {
       f.vy = f.jumpV ?? PHYS.jumpV;
+      f.scaleX = 0.78;
+      f.scaleY = 1.28;
       Effects.dust(f.x, f.y, 6);
     }
     const gravity = this.map.gravity ?? PHYS.gravity;
@@ -259,6 +261,11 @@ const CommandMapScene = {
       }
     }
 
+    if (wasAir && f.onGround && fallSpeed > 120) {
+      const amt = Math.min(1, Math.max(0.25, fallSpeed / 650));
+      f.scaleX = 1 + 0.34 * amt;
+      f.scaleY = 1 - 0.26 * amt;
+    }
     if (wasAir && f.onGround && fallSpeed > 250) Effects.dust(f.x, f.y, 10);
 
     if (f.y > b.h + 120) {
@@ -338,14 +345,22 @@ const CommandMapScene = {
       return;
     }
 
+    const scaleRecover = 1 - Math.exp(-13 * dt);
     for (const f of all) {
       if (f.hitFlash > 0) f.hitFlash = Math.max(0, f.hitFlash - dt);
       if (f.hitSquash > 0) f.hitSquash = Math.max(0, f.hitSquash - dt * 7);
+      f.scaleX = (f.scaleX ?? 1) + (1 - (f.scaleX ?? 1)) * scaleRecover;
+      f.scaleY = (f.scaleY ?? 1) + (1 - (f.scaleY ?? 1)) * scaleRecover;
     }
 
     const players = this.players;
     const dummy = this.dummy;
     const inputs = [Input.read('p1'), Input.read('p2')];
+    if (typeof Emotes !== 'undefined') {
+      Emotes.update(players, dt);
+      if (inputs[0].emote) Emotes.trigger(players[0], 'p1');
+      if (inputs[1].emote) Emotes.trigger(players[1], 'p2');
+    }
 
     // 쿨타임 0 옵션 적용
     if (this.settings.zeroCooldown) {
@@ -532,10 +547,10 @@ const CommandMapScene = {
   },
 
   drawPlayerPanel(ctx, f, idx, x) {
-    const w = 228, h = 92;
+    const w = 228, h = 98;
     const dps = DamageTracker.getDps(idx);
     const stat = DamageTracker.players[idx];
-    const cd = v => (this.settings.zeroCooldown ? '0.0' : (v > 0 ? v.toFixed(1) : 'OK'));
+    const who = idx === 1 ? 'p2' : 'p1';
 
     ctx.save();
     ctx.fillStyle = 'rgba(11, 21, 28, 0.84)';
@@ -559,16 +574,18 @@ const CommandMapScene = {
     ctx.font = '12px Pretendard, sans-serif';
     ctx.fillText(`누적 피해 ${Math.round(stat.total)}   최대 ${stat.maxDps.toFixed(1)}`, x + 10, 56);
 
-    ctx.fillStyle = this.settings.zeroCooldown ? '#63E6BE' : 'rgba(234,236,240,0.8)';
-    ctx.font = 'bold 12px Pretendard, sans-serif';
-    ctx.fillText(`Q ${cd(f.cd.q)}  ·  E ${cd(f.cd.e)}  ·  궁 ${cd(f.cd.ult)}`, x + 10, 78);
+    ArenaView.drawSkillBoxes(ctx, f, who, x + 10, 66, {
+      size: 28,
+      gap: 8,
+      zeroCooldown: this.settings.zeroCooldown,
+    });
 
     const status = f.kit.status(f);
     if (status) {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#A5D8FF';
       ctx.font = '11px Pretendard, sans-serif';
-      ctx.fillText(status, x + w - 10, 94);
+      ctx.fillText(status, x + w - 10, 88);
     }
     ctx.restore();
   },

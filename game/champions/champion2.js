@@ -1,9 +1,9 @@
-// champion2.js — 볼테르 (직선 포격형). 수치는 CHAMP2에서 수정
+// champion2.js — 썬더 (직선 포격형). 수치는 CHAMP2에서 수정
 const CHAMP2 = {
   maxHp: 85, w: 48, h: 64,
   moveSpeed: 190,
   jumpV: -742,  // 실제 점프 높이 약 147px (위 발판까지 145px)
-  attack: { damage: 10, cd: 1, speed: 900, size: 20, kb: { x: 220, y: -140 } },
+  attack: { damage: 5, cd: 0.6, speed: 900, size: 20, kb: { x: 220, y: -140 } },
   passive: { max: 5, gainAttack: 1, gainQ: 2, damage: 16, size: 28, kb: { x: 340, y: -220 } },
   q: {
     cd: 5, maxCharge: 1.5, speed: 980, slow: 0.30,
@@ -19,7 +19,7 @@ const CHAMP2 = {
 };
 
 const Volt = {
-  name: '볼테르',
+  name: '썬더',
   info: '직선 포격형 폭딜러 · 체력 85',
   details() {
     const C = CHAMP2;
@@ -62,13 +62,26 @@ const Volt = {
     return { damage: damage * CHAMP2.e.mult, over: true };
   },
 
-  fire(f, { damage, size, speed, kb, color, gain, big }) {
+  fire(f, { damage, size, speed, kb, color, gain, big, target }) {
     const boosted = this.consume(f, damage);
-    const m = this.muzzle(f);
+    const cx = f.x, cy = f.y - f.h / 2;
+    let vx = f.facing * speed, vy = 0, sign = f.facing, m = this.muzzle(f);
+    if (target) {
+      const dx = target.x - cx, dy = (target.y - target.h / 2) - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > 1e-3) {
+        const nx = dx / d, ny = dy / d;
+        vx = nx * speed;
+        vy = ny * speed;
+        sign = nx >= 0 ? 1 : -1;
+        const dist = f.w / 2 + 12;
+        m = { x: cx + nx * dist, y: cy + ny * dist };
+      }
+    }
     const s = boosted.over ? size * 1.25 : size;
     f.shots.push({
-      owner: f, sign: f.facing, x: m.x - s / 2, y: m.y - s / 2, w: s, h: s,
-      speed, damage: boosted.damage, kb, color, gain, big, over: boosted.over, trail: [],
+      owner: f, sign, x: m.x - s / 2, y: m.y - s / 2, w: s, h: s,
+      vx, vy, speed, damage: boosted.damage, kb, color, gain, big, over: boosted.over, trail: [],
     });
     f.fx.push({ type: 'flash', x: m.x, y: m.y, r: s * (big ? 2.2 : 1.4), color, life: 0.14, max: 0.14 });
     if (big || boosted.over) {
@@ -78,7 +91,7 @@ const Volt = {
     if (boosted.over) this.burst(f, m.x, m.y, '#ffffff', 16);
   },
 
-  cast(f, input) {
+  cast(f, input, enemy) {
     const { attack, passive, q, e, ult } = CHAMP2;
     if (input.skillE && f.cd.e <= 0) {
       f.cd.e = e.cd;
@@ -105,7 +118,7 @@ const Volt = {
         size: full ? passive.size : attack.size,
         kb: full ? passive.kb : attack.kb,
         speed: attack.speed, color: full ? '#b197fc' : '#4dabf7',
-        gain: passive.gainAttack, big: full,
+        gain: passive.gainAttack, big: full, target: enemy,
       });
     }
 
@@ -154,7 +167,8 @@ const Volt = {
     for (const owner of players) if (owner.kit === this) owner.shots = owner.shots.filter(s => {
       s.trail.unshift({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
       if (s.trail.length > 6) s.trail.pop();
-      s.x += s.sign * s.speed * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
       const target = players.find(p => p !== s.owner);
       if (Coords.overlap(s, Coords.box(target))) {
         Champ.damage(target, s.damage);
@@ -168,7 +182,7 @@ const Volt = {
         if (s.big || s.over) Effects.shakeReq = Math.max(Effects.shakeReq, 6);
         return false;
       }
-      return s.x < b.x + b.w && s.x + s.w > b.x;
+      return s.x < b.x + b.w && s.x + s.w > b.x && s.y < b.y + b.h && s.y + s.h > b.y;
     });
   },
 
@@ -235,7 +249,10 @@ const Volt = {
 
   drawOver(ctx, f) {
     const cx = f.x, cy = f.y - f.h / 2, m = this.muzzle(f);
-    this.dot(ctx, cx, cy, 9, f.overload > 0 ? '#ffffff' : '#845ef7', 1);  // 에너지 핵
+    const hasAsset = typeof ChampionVisuals !== 'undefined' && ChampionVisuals.getAsset(f);
+    if (!hasAsset) {
+      this.dot(ctx, cx, cy, 9, f.overload > 0 ? '#ffffff' : '#845ef7', 1);  // 에너지 핵
+    }
     for (let i = 0; i < f.energy; i++) {  // 축적 에너지 = 도는 구슬
       const a = performance.now() / 400 + i / CHAMP2.passive.max * Math.PI * 2;
       this.dot(ctx, cx + Math.cos(a) * 42, cy + Math.sin(a) * 42,

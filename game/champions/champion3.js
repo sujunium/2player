@@ -1,4 +1,4 @@
-// champion3.js — 종이접기 고수 (원거리 포킹형). 수치는 CHAMP3에서 수정
+// champion3.js — 오리가미 (원거리 포킹형). 수치는 CHAMP3에서 수정
 //
 // 일반 공격은 1타가 빗나가면 2타 투척으로 이어진다. Q/E는 여러 발, S는 방향 지정 비행기.
 //       모든 적중은 strike()로 처리하며, 치명타는 그 안에서 한 번만 판정한다.
@@ -24,11 +24,12 @@ const CHAMP3 = {
   // Q: 종이 표창을 여러 발 발사. 적 자동 조준 (발사 시점의 상대 위치로 방향 결정)
   q: { cd: 4, count: 6, interval: 0.08, speed: 660, range: 650, size: 18, damage: 3, kb: { x: 110, y: -80 } },
 
-  // E: 후방 도약 + E 전용 표창. 각 표창은 정확히 한 번 꺾인다.
+  // E: 후방 도약 + E 전용 표창. 한 번 꺾인 뒤 아주 잠시 적을 추적한다.
   e: {
     cd: 6, jumpV: -600, backV: 900,
     count: 5, interval: 0.07, speed: 720, range: 560, size: 18, damage: 5, kb: { x: 140, y: -100 },
     bendDist: 150, bendMin: 0.35, bendMax: 0.7,  // 꺾임: 150px 이동 후, 좌우 중 무작위로 0.35~0.7rad
+    trackTime: 0.2, turn: 7.5,                   // 꺾인 뒤 0.2초 동안 적 추적 (초당 회전 한계 rad)
   },
 
   // S: 종이비행기. 바라보는 방향으로 발사 (자동 조준 없음)
@@ -39,14 +40,14 @@ const CHAMP3 = {
 };
 
 const Origami = {
-  name: '종이접기 고수',
+  name: '오리가미',
   info: '원거리 포킹형 · 체력 60 · 치명타',
   details() {
     const C = CHAMP3;
     return [
       `공격: 베기 후 빗나가면 투척 · 피해 ${C.attack.slash.damage}/${C.attack.throw.damage}`,
       `Q: 자동 조준 표창 ${C.q.count}발 · 피해 ${C.q.damage}/발`,
-      `E: 후방 도약 + 꺾이는 표창 ${C.e.count}발 · 피해 ${C.e.damage}/발`,
+      `E: 후방 도약 + 잠시 추적하는 꺾이는 표창 ${C.e.count}발 · 피해 ${C.e.damage}/발`,
       `S: 바라보는 방향으로 비행기 · 피해 ${C.ult.damage}`,
       `특성: 적중 시 치명타 ${Math.round(C.passive.critChance * 100)}% · 피해 ×${C.passive.critMult}`,
     ];
@@ -183,6 +184,7 @@ const Origami = {
       left: C.range, damage: C.damage, kb: C.kb,
       rot: 0, spin: 22, trail: [],
       bent: false, traveled: 0, bendDist: C.bendDist, bendAngle: bend, bendAt: null,
+      trackLeft: 0, turn: C.turn,
     });
   },
 
@@ -308,18 +310,34 @@ const Origami = {
 
     if (s.spin) s.rot += s.spin * dt;
 
-    // E 전용 표창: 이동 중 정확히 한 번 궤적을 꺾는다
-    if (s.kind === 'e' && !s.bent) {
-      s.traveled += s.speed * dt;
-      if (s.traveled >= s.bendDist) {
-        s.bent = true;
-        const cos = Math.cos(s.bendAngle), sin = Math.sin(s.bendAngle);
-        const vx = s.vx * cos - s.vy * sin;
-        const vy = s.vx * sin + s.vy * cos;
-        s.vx = vx;
-        s.vy = vy;
-        s.bendAt = { x: s.cx, y: s.cy };
-        f.fx.push({ type: 'bend', x: s.cx, y: s.cy, life: 0.25, max: 0.25 });
+    // E 전용 표창: 이동 중 정확히 한 번 궤적을 꺾은 뒤 아주 잠시 적을 추적한다
+    if (s.kind === 'e') {
+      if (!s.bent) {
+        s.traveled += s.speed * dt;
+        if (s.traveled >= s.bendDist) {
+          s.bent = true;
+          const cos = Math.cos(s.bendAngle), sin = Math.sin(s.bendAngle);
+          const vx = s.vx * cos - s.vy * sin;
+          const vy = s.vx * sin + s.vy * cos;
+          s.vx = vx;
+          s.vy = vy;
+          s.bendAt = { x: s.cx, y: s.cy };
+          s.trackLeft = CHAMP3.e.trackTime;
+          f.fx.push({ type: 'bend', x: s.cx, y: s.cy, life: 0.25, max: 0.25 });
+        }
+      } else if (s.trackLeft > 0 && enemy) {
+        s.trackLeft = Math.max(0, s.trackLeft - dt);
+        const t = this.center(enemy);
+        const want = Math.atan2(t.y - s.cy, t.x - s.cx);
+        let ang = Math.atan2(s.vy, s.vx);
+        let diff = want - ang;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const maxTurn = s.turn * dt;
+        ang += Math.max(-maxTurn, Math.min(maxTurn, diff));
+        s.vx = Math.cos(ang) * s.speed;
+        s.vy = Math.sin(ang) * s.speed;
+        s.sign = s.vx >= 0 ? 1 : -1;
       }
     }
 

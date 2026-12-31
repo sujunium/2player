@@ -13,9 +13,16 @@ const ResultScene = {
     canvas.width = CONFIG.screen.baseW;
     canvas.height = CONFIG.screen.baseH;
     this.result = params.result ?? '무승부';
+    this.mode = params.mode || 'normal';
+    this.isBossMode = this.mode === 'boss';
     this.pick = params.pick ? [...params.pick] : [0, 1];
     this.map = params.map ?? MAPS[0];
     this.players = params.players ?? [];
+    this.bossKit = params.bossKit ?? null;
+    this.bossPick = params.bossPick ?? null;
+    this.boss = params.boss ?? null;
+    this.clearTime = params.clearTime ?? 0;
+    this.timeLimit = params.timeLimit ?? 0;
     this.cursor = 0;
     this.click = null;
 
@@ -23,6 +30,9 @@ const ResultScene = {
       const kit = KITS[this.pick[i]];
       return SelectScene.getPortrait ? SelectScene.getPortrait(kit, PLAYER_COLORS[i]) : null;
     });
+    this.bossPortrait = this.isBossMode && this.bossKit && SelectScene.getPortrait
+      ? SelectScene.getPortrait(this.bossKit, typeof BOSS_COLOR !== 'undefined' ? BOSS_COLOR : '#9333EA')
+      : null;
 
     this._onClick = (e) => {
       const r = canvas.getBoundingClientRect();
@@ -63,9 +73,9 @@ const ResultScene = {
   activate(id) {
     Preferences.playUiBeep(620, 0.06);
     if (id === 'rematch') {
-      SceneManager.change(BattleScene, { pick: [...this.pick], map: this.map });
+      SceneManager.change(BattleScene, { mode: this.mode, pick: [...this.pick], map: this.map, bossPick: this.bossPick });
     } else if (id === 'select') {
-      SceneManager.change(SelectScene, { pick: [...this.pick], map: this.map });
+      SceneManager.change(SelectScene, { mode: this.mode, pick: [...this.pick], map: this.map, bossPick: this.bossPick });
     } else if (id === 'home') {
       SceneManager.change(HomeScene);
     }
@@ -122,12 +132,89 @@ const ResultScene = {
     ctx.textAlign = 'center';
     ctx.fillStyle = p.accent;
     ctx.font = 'bold 14px Pretendard, sans-serif';
-    ctx.fillText('MATCH RESULT', W / 2, 36);
+    ctx.fillText(
+      this.isBossMode
+        ? `CO-OP BOSS RAID · 경과 ${this.clearTime.toFixed(1)}초 / 제한 ${this.timeLimit}초`
+        : 'MATCH RESULT',
+      W / 2, 36
+    );
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 54px SB Aggro, Pretendard, sans-serif';
     ctx.fillText(this.result, W / 2, 92);
 
+    if (this.isBossMode) {
+      const isClear = this.result === '보스 토벌 성공!';
+      const contrib = typeof BossMode !== 'undefined' && this.boss
+        ? BossMode.getContribution(this.boss)
+        : { p1Dmg: 0, p2Dmg: 0, p1Pct: 50, p2Pct: 50, total: 0 };
+      const mvpIdx = contrib.total > 0 ? (contrib.p1Dmg >= contrib.p2Dmg ? 0 : 1) : -1;
+      const cards = [
+        { label: 'PLAYER 1', color: PLAYER_COLORS[0], kit: KITS[this.pick[0]], pl: this.players[0], img: this.portraits[0], win: isClear, dmg: Math.round(contrib.p1Dmg), pct: contrib.p1Pct, mvp: mvpIdx === 0 },
+        { label: 'PLAYER 2', color: PLAYER_COLORS[1], kit: KITS[this.pick[1]], pl: this.players[1], img: this.portraits[1], win: isClear, dmg: Math.round(contrib.p2Dmg), pct: contrib.p2Pct, mvp: mvpIdx === 1 },
+        { label: 'BOSS', color: typeof BOSS_COLOR !== 'undefined' ? BOSS_COLOR : '#9333EA', kit: this.bossKit, pl: this.boss, img: this.bossPortrait, win: !isClear, dmg: null, pct: null, mvp: false },
+      ];
+      const cw = 250, ch = 242, gap = 24;
+      const startX = (W - (cw * 3 + gap * 2)) / 2;
+      cards.forEach((c, idx) => {
+        const cx = startX + idx * (cw + gap);
+        const cy = 152;
+        const hp = c.pl ? Math.ceil(c.pl.hp) : 0;
+        const maxHp = c.pl ? c.pl.maxHp : 100;
+
+        ctx.fillStyle = p.surface;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(cx, cy, cw, ch, 14) : ctx.rect(cx, cy, cw, ch);
+        ctx.fill();
+        ctx.lineWidth = c.win ? 4 : 2;
+        ctx.strokeStyle = c.win ? p.accent : p.border;
+        ctx.stroke();
+
+        if (c.win || c.mvp) {
+          const badgeText = idx === 2 ? 'BOSS WIN' : (c.mvp ? 'MVP!' : 'CLEAR!');
+          ctx.fillStyle = c.mvp ? '#FFB900' : p.accent;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(cx + cw / 2 - 48, cy - 15, 96, 28, 14) : ctx.rect(cx + cw / 2 - 48, cy - 15, 96, 28);
+          ctx.fill();
+          ctx.fillStyle = '#111111';
+          ctx.font = 'bold 13px SB Aggro, Pretendard, sans-serif';
+          ctx.fillText(badgeText, cx + cw / 2, cy + 4);
+        }
+
+        if (c.img) ctx.drawImage(c.img, cx + cw / 2 - 46, cy + 16, 92, 92);
+
+        ctx.fillStyle = c.color;
+        ctx.font = 'bold 13px Pretendard, sans-serif';
+        ctx.fillText(c.label, cx + cw / 2, cy + 132);
+
+        ctx.fillStyle = p.text;
+        ctx.font = 'bold 22px SB Aggro, Pretendard, sans-serif';
+        ctx.fillText(c.kit ? c.kit.name : '?', cx + cw / 2, cy + 160);
+
+        const bx = cx + 22, by = cy + 174, bw = cw - 44, bh = 14;
+        ctx.fillStyle = p.surfaceAlt;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = idx === 2 ? '#9333EA' : (c.win ? '#10B981' : '#EF4444');
+        ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, hp / Math.max(1, maxHp))), bh);
+        ctx.strokeStyle = p.border;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        ctx.fillStyle = p.textMuted;
+        ctx.font = 'bold 11px Pretendard, sans-serif';
+        ctx.fillText(`남은 체력 ${hp} / ${maxHp}`, cx + cw / 2, cy + 204);
+
+        if (c.pct !== null) {
+          ctx.fillStyle = c.mvp ? '#FFB900' : p.text;
+          ctx.font = 'bold 13px Pretendard, sans-serif';
+          ctx.fillText(`기여도 ${c.pct}% (${c.dmg} DMG)`, cx + cw / 2, cy + 226);
+        } else {
+          ctx.fillStyle = p.textMuted;
+          ctx.font = 'bold 12px Pretendard, sans-serif';
+          ctx.fillText(`총 받은 피해 ${Math.round(contrib.total)}`, cx + cw / 2, cy + 226);
+        }
+      });
+    } else {
     // 두 플레이어 결과 카드
     const winnerIdx = this.result === 'P1 승리' ? 0 : this.result === 'P2 승리' ? 1 : -1;
     [0, 1].forEach(i => {
@@ -191,6 +278,7 @@ const ResultScene = {
     ctx.fillStyle = p.accent;
     ctx.font = 'bold 34px SB Aggro, Pretendard, sans-serif';
     ctx.fillText('VS', W / 2, 282);
+    }
 
     // 하단 3개 버튼
     const colors = [p.primary, p.highlight, p.deep];

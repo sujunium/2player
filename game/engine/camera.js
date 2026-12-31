@@ -13,12 +13,16 @@ class Camera {
     this.bounds = null;
     this.x = 0; this.y = 0; this.zoom = 1;
     this.shakeAmount = 0;
+    this.zoomPunch = 0;
   }
 
   setBounds(b) { this.bounds = b; }
 
   shake(power) {
     this.shakeAmount = Math.max(this.shakeAmount, power);
+    if (power >= 12) {
+      this.zoomPunch = Math.max(this.zoomPunch, Math.min(0.08, (power - 10) * 0.0045));
+    }
   }
 
   update(players, dt) {
@@ -57,18 +61,28 @@ class Camera {
     this.y += (ty - this.y) * a;
     this.zoom += (tz - this.zoom) * az;
 
-    this.shakeAmount *= Math.exp(-8 * dt);
+    this.shakeAmount *= Math.exp(-6.5 * dt);
     if (this.shakeAmount < 0.1) this.shakeAmount = 0;
+    this.zoomPunch *= Math.exp(-9 * dt);
+    if (this.zoomPunch < 0.001) this.zoomPunch = 0;
   }
 
   apply(ctx) {
-    const s = this.zoom;
+    const s = this.zoom * (1 + this.zoomPunch);
     const k = this.shakeAmount;
     const ox = k ? (Math.random() * 2 - 1) * k : 0;
     const oy = k ? (Math.random() * 2 - 1) * k : 0;
-    ctx.setTransform(s, 0, 0, s,
-      Math.round(this.viewW / 2 - this.x * s + ox),
-      Math.round(this.viewH / 2 - this.y * s + oy));
+    const tilt = k >= 10 ? (Math.random() * 2 - 1) * Math.min(0.03, (k - 9) * 0.0018) : 0;
+    if (tilt) {
+      ctx.setTransform(1, 0, 0, 1, this.viewW / 2 + ox, this.viewH / 2 + oy);
+      ctx.rotate(tilt);
+      ctx.scale(s, s);
+      ctx.translate(-this.x, -this.y);
+    } else {
+      ctx.setTransform(s, 0, 0, s,
+        Math.round(this.viewW / 2 - this.x * s + ox),
+        Math.round(this.viewH / 2 - this.y * s + oy));
+    }
   }
 
   getView() {

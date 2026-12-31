@@ -8,15 +8,24 @@ const ChampionVisuals = {
     parts: '파츠 착용',
     asset: '에셋 착용',
   },
-  ASSET_DIR: 'asset/champions asset image/',
+  ASSET_DIR: 'asset/champions/',
   ASSET_FILES: {
     '삼손': { p1: 'champion1_p1.png', p2: 'champion1_p2.png' },
-    '볼테르': { p1: 'champion2_p1.png', p2: 'champion2_p2.png' },
-    '종이접기 고수': { p1: 'champion3_p1.png', p2: 'champion3_p2.png' },
+    '썬더': { p1: 'champion2_p1.png', p2: 'champion2_p2.png' },
+    '오리가미': { p1: 'champion3_p1.png', p2: 'champion3_p2.png' },
     '스파이더맨': { p1: '2-Spider-man_asset_p1.png', p2: '3-Spider-man_asset_p2.png' },
+    '검성': { p1: 'swordmaster_p1.png', p2: 'swordmaster_p2.png' },
+  },
+  PROFILE_FILES: {
+    '삼손': 'cham1.png',
+    '썬더': 'cham2.png',
+    '오리가미': 'cham3.png',
+    '스파이더맨': 'spiderman_asset.png',
+    '검성': 'swordmaster.png',
   },
   _mode: null,
   _images: {},
+  _profiles: {},
 
   get mode() {
     if (this._mode) return this._mode;
@@ -39,8 +48,25 @@ const ChampionVisuals = {
     return !!this.ASSET_FILES[name];
   },
 
-  getAsset(f) {
+  hasProfile(name) {
+    return !!this.PROFILE_FILES[name];
+  },
+
+  getProfile(name) {
     if (this.mode !== 'asset') return null;
+    const file = this.PROFILE_FILES[name];
+    if (!file) return null;
+    if (!this._profiles[name]) {
+      const img = new Image();
+      img.src = this.ASSET_DIR + file;
+      this._profiles[name] = img;
+    }
+    const img = this._profiles[name];
+    return img.complete && img.naturalWidth > 0 ? img : null;
+  },
+
+  getAsset(f) {
+    if (this.mode !== 'asset' || f._skipAsset) return null;
     const name = f.kit?.name;
     const entry = this.ASSET_FILES[name];
     if (!entry) return null;
@@ -109,14 +135,6 @@ const ChampionVisuals = {
     ctx.arc(cx, cy, r - 5, 0, Math.PI * 2);
     ctx.clip();
 
-    // 은은한 상단 하이라이트 (입체감)
-    ctx.globalAlpha = 0.22;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.ellipse(cx - dir * 5, cy - r * 0.42, r * 0.58, r * 0.32, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
     // 챔피언별 내부 문양
     if (name === '스파이더맨') {
       ctx.strokeStyle = 'rgba(17, 17, 17, 0.35)';
@@ -127,7 +145,7 @@ const ChampionVisuals = {
       ctx.moveTo(cx - r * 0.7, cy - r * 0.7); ctx.lineTo(cx + r * 0.7, cy + r * 0.7);
       ctx.moveTo(cx + r * 0.7, cy - r * 0.7); ctx.lineTo(cx - r * 0.7, cy + r * 0.7);
       ctx.stroke();
-    } else if (name === '서부의 총잡이') {
+    } else if (name === '건슬링어') {
       // 가슴 쪽 작은 황동 보안관 배지
       ctx.fillStyle = '#FFD43B';
       ctx.beginPath();
@@ -168,7 +186,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '볼테르': {
+      case '썬더': {
         // 지직거리는 번개 뿔 두 개
         ctx.fillStyle = '#FFE066';
         ctx.strokeStyle = '#111111';
@@ -188,7 +206,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '종이접기 고수': {
+      case '오리가미': {
         // 각진 종이 왕관(모자) + 등 쪽 작은 종이 날개
         ctx.fillStyle = '#F8F9FA';
         ctx.strokeStyle = '#111111';
@@ -215,7 +233,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '폭탄 투척수': {
+      case '폭탄마': {
         // 머리 위 폭탄 꼭지 + 타오르는 도화선 스파크 (기존 고글 보완)
         ctx.fillStyle = '#343A40';
         ctx.strokeStyle = '#111111';
@@ -237,7 +255,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '드론 조종사': {
+      case '팔콘': {
         // 헤드셋 안테나
         ctx.strokeStyle = '#111111';
         ctx.lineWidth = 3;
@@ -255,7 +273,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '도끼맨': {
+      case 'X': {
         // 바이킹 뿔 두 개 (기존 도끼 이미지 보완)
         ctx.fillStyle = '#EAECF0';
         ctx.strokeStyle = '#111111';
@@ -272,7 +290,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '얼음술사': {
+      case '프로즌': {
         // 반투명 얼음 결정 왕관
         ctx.fillStyle = '#A5D8FF';
         ctx.strokeStyle = '#1864AB';
@@ -313,7 +331,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '원소술사': {
+      case '엘리맨탈': {
         // 현재 원소 형태(f.form)에 따라 색이 바뀌는 부유 룬 마름모
         const elemColor = (typeof ELEM11 !== 'undefined' && ELEM11[f.form]) || '#FFD43B';
         const jy = cy - r - 12 + Math.sin(t * 5) * 3;
@@ -331,7 +349,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '은둔고수': {
+      case '협객': {
         // 어두운 두건 끝자락 + 떠다니는 목도리 꼬리
         ctx.fillStyle = '#1F2933';
         ctx.strokeStyle = '#111111';
@@ -356,7 +374,7 @@ const ChampionVisuals = {
         break;
       }
 
-      case '서부의 총잡이': {
+      case '건슬링어': {
         // 카우보이 모자 + 황동 모자띠
         ctx.fillStyle = '#5C3D2E';
         ctx.strokeStyle = '#111111';
@@ -374,6 +392,29 @@ const ChampionVisuals = {
         // 황동 띠
         ctx.fillStyle = '#FFD43B';
         ctx.fillRect(cx - 16, cy - r + 1, 32, 4);
+        break;
+      }
+
+      case '독왕': {
+        // 독빛 왕관 + 보석
+        ctx.fillStyle = '#40C057';
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 15, cy - r + 6);
+        ctx.lineTo(cx - 17, cy - r - 9);
+        ctx.lineTo(cx - 6, cy - r - 2);
+        ctx.lineTo(cx, cy - r - 14);
+        ctx.lineTo(cx + 6, cy - r - 2);
+        ctx.lineTo(cx + 17, cy - r - 9);
+        ctx.lineTo(cx + 15, cy - r + 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#B197FC';
+        ctx.beginPath();
+        ctx.arc(cx, cy - r + 1, 3.5, 0, Math.PI * 2);
+        ctx.fill();
         break;
       }
 

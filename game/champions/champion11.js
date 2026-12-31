@@ -1,4 +1,4 @@
-// champion11.js — 원소술사 (불/물/돌/바람 4형태 변환형). 수치는 CHAMP11에서 수정
+// champion11.js — 엘리맨탈 (불/물/돌/바람 4형태 변환형). 수치는 CHAMP11에서 수정
 const CHAMP11 = {
   maxHp: 100, w: 48, h: 64, jumpV: -760,
   transformTime: 1,   // 모든 궁극기: 1초 동안 형태를 바꾼다 (그동안 이동만 가능)
@@ -40,7 +40,7 @@ const ELEM11 = { fire: '#FF7A33', water: '#3FA9F5', stone: '#A98E6B', wind: '#9B
 const ELEM11_NEXT = { fire: 'water', water: 'stone', stone: 'wind', wind: 'fire' };
 
 const Elementalist = {
-  name: '원소술사',
+  name: '엘리맨탈',
   info: `4형태 변환형 · 체력 ${CHAMP11.maxHp}`,
   details() {
     return [
@@ -65,7 +65,7 @@ const Elementalist = {
       vortex: null, windDash: null, airJumps: 0, rival: null,
     });
     // 모든 공격은 target.hp / target.shield 를 직접 바꾸므로,
-    // 원소술사의 hp 를 한 겹 더 감싸 형태별 피해 보정과 보호막을 처리한다.
+    // 엘리맨탈의 hp 를 한 겹 더 감싸 형태별 피해 보정과 보호막을 처리한다.
     // (shield 는 ChampionKit 기본 감싸개를 그대로 써서 보호막 흡수 표시도 유지)
     const baseHp = Object.getOwnPropertyDescriptor(p, 'hp');
     Object.defineProperty(p, 'hp', {

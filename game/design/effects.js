@@ -9,6 +9,7 @@ const Effects = {
   rings: [],  // 충격파 링
   flashes: [], // 타격 십자 섬광
   glows: [],  // 가산 혼합(lighter) 빛 번짐
+  shockwaves: [], // 강한 충격파 + 왜곡 링
   _glowCache: {},
   MAX: 140,
   shakeReq: 0,  // 화면 흔들림 요청
@@ -23,6 +24,7 @@ const Effects = {
     this.rings = [];
     this.flashes = [];
     this.glows = [];
+    this.shockwaves = [];
     this.hitstop = 0;
     this.hitstopCd = 0;
   },
@@ -47,6 +49,19 @@ const Effects = {
   ring(x, y, color = '#FFFFFF', maxR = 64, life = 0.24, width = 5) {
     if (this.rings.length > 24) this.rings.shift();
     this.rings.push({ x, y, color, maxR, width, life, max: life });
+  },
+
+  // 큰 충격용 다중 충격파 + 왜곡 링
+  shockwave(x, y, opts = {}) {
+    if (this.shockwaves.length > 8) this.shockwaves.shift();
+    const life = opts.life ?? 0.5;
+    this.shockwaves.push({
+      x, y,
+      maxR: opts.maxR ?? 360,
+      width: opts.width ?? 18,
+      color: opts.color ?? '#FFFFFF',
+      life, max: life,
+    });
   },
 
   crossFlash(x, y, color = '#FFFFFF', size = 54, life = 0.14) {
@@ -223,6 +238,53 @@ const Effects = {
     }
   },
 
+  // 처치 연출: 흰색으로 부풀었다가 뻥! 하고 터지는 효과
+  deathPop(f) {
+    const x = f.x;
+    const y = f.y - f.h / 2;
+    const color = f.color || '#FFFFFF';
+
+    this.shakeReq = Math.max(this.shakeReq, 14);
+    this.glowBurst(x, y, '#FFFFFF', 170, 0.38, 1.0);
+    this.glowBurst(x, y, color, 130, 0.45, 0.85);
+    this.crossFlash(x, y, '#FFFFFF', 140, 0.28);
+    this.shockwave(x, y, { color: '#FFFFFF', maxR: 280, width: 22, life: 0.52 });
+    this.ring(x, y, '#FFFFFF', 150, 0.36, 9);
+    this.ring(x, y, color, 195, 0.44, 6);
+
+    // 뻥! 하고 사방으로 튀는 흰색/팀색 파편과 불꽃
+    for (let i = 0; i < 36 && this.bits.length < this.MAX; i++) {
+      const a = (i / 36) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const v = 180 + Math.random() * 440;
+      const isWhite = i % 3 !== 0;
+      this.bits.push({
+        x: x + Math.cos(a) * (Math.random() * 14),
+        y: y + Math.sin(a) * (Math.random() * 14),
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - 60,
+        g: 420,
+        size: 6 + Math.random() * 9,
+        color: isWhite ? '#FFFFFF' : color,
+        life: 0.48 + Math.random() * 0.35,
+        max: 0.83,
+        diamond: i % 2 === 0,
+      });
+    }
+    for (let i = 0; i < 16 && this.shards.length < this.MAX; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 140 + Math.random() * 280;
+      this.shards.push({
+        x: x + Math.cos(a) * 18,
+        y: y + Math.sin(a) * 18,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - 120,
+        rot: a, spin: (Math.random() - 0.5) * 18,
+        size: 8 + Math.random() * 9,
+        life: 0.65 + Math.random() * 0.25,
+      });
+    }
+  },
+
   update(dt) {
     this.hitstopCd = Math.max(0, this.hitstopCd - dt);
     this.shards = this.shards.filter(s => {
@@ -242,6 +304,7 @@ const Effects = {
     this.slashes = this.slashes.filter(s => (s.life -= dt) > 0);
     this.pulses = this.pulses.filter(s => (s.life -= dt) > 0);
     this.rings = this.rings.filter(r => (r.life -= dt) > 0);
+    this.shockwaves = this.shockwaves.filter(sw => (sw.life -= dt) > 0);
     this.flashes = this.flashes.filter(fl => (fl.life -= dt) > 0);
     this.glows = this.glows.filter(gl => (gl.life -= dt) > 0);
   },
@@ -319,6 +382,55 @@ const Effects = {
       ctx.beginPath();
       ctx.arc(r.x, r.y, rad, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // 4-1. 강한 충격파 + 왜곡 링 (이중 색수차 느낌 + 열기/압력파)
+    if (this.shockwaves.length) {
+      for (const sw of this.shockwaves) {
+        const t = 1 - sw.life / sw.max;
+        const ease = 1 - Math.pow(1 - t, 3);
+        const rad = 18 + (sw.maxR - 18) * ease;
+        const fade = (1 - t) * (1 - t);
+        const w = Math.max(1.5, sw.width * (1 - t * 0.72));
+
+        // 반투명 압력 왜곡 띠
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = fade * 0.32;
+        ctx.strokeStyle = '#74C0FC';
+        ctx.lineWidth = w * 1.1;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, Math.max(1, rad - w * 0.45), 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = fade * 0.32;
+        ctx.strokeStyle = '#FF6B6B';
+        ctx.lineWidth = w * 0.9;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, rad + w * 0.45, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 메인 밝은 충격파 링
+        ctx.globalAlpha = fade * 0.85;
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = w * 0.55;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 뒤따르는 2차 여파 링
+        if (t > 0.1) {
+          const t2 = (t - 0.1) / 0.9;
+          const rad2 = 12 + (sw.maxR * 0.72 - 12) * (1 - Math.pow(1 - t2, 2));
+          ctx.globalAlpha = (1 - t2) * 0.4;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = Math.max(1, w * 0.35 * (1 - t2));
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, rad2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
     }
 
     // 5. 타격 십자 섬광 (lighter)

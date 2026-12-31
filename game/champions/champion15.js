@@ -1,4 +1,4 @@
-// champion15.js — 김진우 (브레인 악셀 / 나무위키 / 리트 만점 시험지). 수치는 CHAMP15에서 수정
+// champion15.js — 필멸자 (브레인 악셀 / 나무위키 / 리트 만점 시험지). 수치는 CHAMP15에서 수정
 const CHAMP15 = {
   maxHp: 100, w: 48, h: 64, moveSpeed: 235, jumpV: -760,
   passive: {
@@ -60,7 +60,7 @@ const JINWOO_AUDIO = {
 };
 
 const KimJinwoo = {
-  name: '김진우',
+  name: '필멸자',
   info: `브레인 악셀 / 나무위키 · 체력 ${CHAMP15.maxHp}`,
   details() {
     const C = CHAMP15;
@@ -74,7 +74,7 @@ const KimJinwoo = {
   },
 
   onSelect() {
-    JINWOO_AUDIO.play('효과음.mp3');
+    JINWOO_AUDIO.play('sfx_jinwoo.mp3');
   },
 
   reset() {},
@@ -151,7 +151,7 @@ const KimJinwoo = {
     // Q스킬: 브레인 악셀 — 적 위치 무관 5초간 이동키 반전 + 피해 4
     if (input.skillQ && f.cd.q <= 0) {
       f.cd.q = C.q.cd;
-      JINWOO_AUDIO.play('한국어느낌_악셀.mp3');
+      JINWOO_AUDIO.play('accel_ko.mp3');
       enemy.invertMove = Math.max(enemy.invertMove ?? 0, C.q.invertDuration);
       this.damage(enemy, C.q.damage);
       const sign = enemy.x >= f.x ? 1 : -1;
@@ -165,7 +165,7 @@ const KimJinwoo = {
     // E스킬: 나무위키! — 상대가 마지막으로 사용한 스킬 따라하기 (궁극기·특성 제외)
     if (input.skillE && f.cd.e <= 0) {
       f.cd.e = C.e.cd;
-      JINWOO_AUDIO.play('나무위키!.mp3');
+      JINWOO_AUDIO.play('namuwiki.mp3');
       f.wikiFlash = 0.7;
       f.fx.push({ type: 'ring', x: f.x, y: f.y - f.h / 2, color: '#00A495', r: 72, life: 0.32, max: 0.32 });
       this.castWikiMimic(f, enemy);
@@ -174,7 +174,7 @@ const KimJinwoo = {
     // 궁극기: 브레인 풀악셀 — 적 주변 원에 1초당 10개씩 총 50개 미니 폭탄 생성 후 폭발
     if (input.ultimate && f.cd.ult <= 0) {
       f.cd.ult = C.ult.cd;
-      JINWOO_AUDIO.play('풀악셀.mp3');
+      JINWOO_AUDIO.play('full_accel.mp3');
       f.ultTime = C.ult.count / C.ult.perSec;
       f.ultQueue = {
         left: C.ult.count,
@@ -215,7 +215,7 @@ const KimJinwoo = {
       };
       last.kit.cast(m, fakeInput, enemy);
 
-      // 방어형(보호막) 스킬을 복사한 경우 김진우에게 보호막을 이전
+      // 방어형(보호막) 스킬을 복사한 경우 필멸자에게 보호막을 이전
       if (m.shield > 0) {
         f.shield += m.shield;
         m.shield = 0;
@@ -240,7 +240,7 @@ const KimJinwoo = {
       if (f.noDamageTime >= C.passive.noHitTime) {
         f.noDamageTime = 0;
         f.healTimer = C.passive.healDuration;
-        JINWOO_AUDIO.play('영어느낌_악셀.mp3');
+        JINWOO_AUDIO.play('accel_en.mp3');
         f.fx.push({ type: 'ring', x: f.x, y: f.y - f.h / 2, color: '#51CF66', r: 66, life: 0.35, max: 0.35 });
       }
     }

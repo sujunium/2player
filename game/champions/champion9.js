@@ -1,9 +1,9 @@
-// champion9.js — 얼음술사 (냉기 중첩/고드름 원거리형). 수치는 CHAMP9에서 수정
+// champion9.js — 프로즌 (냉기 중첩/고드름 원거리형). 수치는 CHAMP9에서 수정
 const CHAMP9 = {
   maxHp: 95, w: 48, h: 64, moveSpeed: 205, jumpV: -760,
 
-  // 냉기: 스택이 쌓이면 느려지고, 40스택에서 3초 빙결(기절)
-  chill: { slowAt1: 10, slow1: 0.2, slowAt2: 25, slow2: 0.4, freezeAt: 40, freezeTime: 3 },
+  // 냉기: 스택이 쌓이면 느려지고, 40스택에서 3초 빙결(기절) 후 0.3초 냉기 디버프 면역
+  chill: { slowAt1: 10, slow1: 0.2, slowAt2: 25, slow2: 0.4, freezeAt: 40, freezeTime: 3, immuneTime: 0.3 },
 
   // 일반 공격: 작은 고드름 3개를 연달아 발사. 개당 -2~2도 반동
   attack: { damage: 2, chill: 4, cd: 0.65, gap: 0.07, count: 3,
@@ -26,7 +26,7 @@ const CHAMP9 = {
 const ICE9 = { light: '#F0EFE0', cyan: '#83D7EA', blue: '#4688BD', deep: '#304B8E' };
 
 const Ice = {
-  name: '얼음술사',
+  name: '프로즌',
   info: `냉기 중첩형 · 체력 ${CHAMP9.maxHp}`,
   details() {
     const C = CHAMP9;
@@ -43,7 +43,7 @@ const Ice = {
   create(spawn, color) {
     return ChampionKit.createPlayer(this, spawn, color, CHAMP9, {
       stun: 0,
-      chill: 0, iceFreeze: 0,
+      chill: 0, iceFreeze: 0, iceImmune: 0,
       attackQueue: 0, attackTimer: 0,
       bombs: [], ultSlabs: [],
     });
@@ -72,8 +72,9 @@ const Ice = {
     target.hp = Math.max(0, target.hp - (amount - absorbed));
   },
 
-  // 냉기 스택 부여. 40스택이 되면 3초 빙결(기절) 후 스택 초기화
+  // 냉기 스택 부여. 40스택이 되면 3초 빙결(기절) 후 스택 초기화 (빙결 중/면역 중에는 무시)
   applyChill(target, amount) {
+    if (target.iceFreeze > 0 || target.iceImmune > 0) return;
     const C = CHAMP9.chill;
     target.chill = (target.chill || 0) + amount;
     if (target.chill >= C.freezeAt) {
@@ -264,9 +265,16 @@ const Ice = {
   },
 
   updateFx(dt, players) {
-    // 빙결 지속 시간: 모든 플레이어에 대해 1프레임에 한 번만 줄인다
+    // 빙결 지속 시간 및 빙결 해제 후 면역 시간: 모든 플레이어에 대해 1프레임에 한 번만 줄인다
     for (const p of players || []) {
-      if (p.iceFreeze > 0) p.iceFreeze = Math.max(0, p.iceFreeze - dt);
+      if (p.iceImmune > 0) p.iceImmune = Math.max(0, p.iceImmune - dt);
+      if (p.iceFreeze > 0) {
+        p.iceFreeze = Math.max(0, p.iceFreeze - dt);
+        if (p.iceFreeze <= 0) {
+          p.chill = 0;
+          p.iceImmune = CHAMP9.chill.immuneTime;
+        }
+      }
     }
     for (const f of players || []) {
       if (f.kit !== this) continue;

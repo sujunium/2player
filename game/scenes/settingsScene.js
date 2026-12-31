@@ -16,7 +16,7 @@ const SettingsScene = {
 
   enter(params = {}) {
     this.returnTo = params.returnTo ?? 'select';
-    this.returnParams = { pick: params.pick, map: params.map };
+    this.returnParams = { pick: params.pick, map: params.map, mode: params.mode };
     this.pausedScene = params.pausedScene ?? null;
     this.commandMode = !!params.commandMode;
     this.savedCanvasW = canvas.width;
@@ -136,15 +136,19 @@ const SettingsScene = {
     const pick = [...this.previewIdx];
     const map = this.returnParams.map ?? MAPS[0];
     this.pausedScene = null;
-    SceneManager.change(SelectScene, { pick, map });
+    SceneManager.change(SelectScene, { pick, map, mode: this.returnParams.mode });
   },
 
   close() {
     if (this.pausedScene) {
-      canvas.width = this.savedCanvasW;
-      canvas.height = this.savedCanvasH;
-      this.exit();
-      SceneManager.current = this.pausedScene;
+      const target = this.pausedScene;
+      const w = this.savedCanvasW;
+      const h = this.savedCanvasH;
+      this.pausedScene = null;
+      SceneManager.resume(target, () => {
+        canvas.width = w;
+        canvas.height = h;
+      });
       return;
     }
     SceneManager.change(SelectScene, this.returnParams);

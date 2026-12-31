@@ -3,7 +3,7 @@ const CHAMP1 = {
   maxHp: 100, w: 48, h: 64,
   moveSpeed: 228,
   attack: {
-    damage: 6, cd: 0.2, active: 0.12,
+    damage: 5, cd: 0.2, active: 0.12,
     // box: 몸 중심 기준. side/diag의 x는 앞쪽 거리(좌우 자동 반전)
     // kb: 넉백 속도(px/s). y가 음수면 위로
     side: { box: { x: 16,  y: -22, w: 54, h: 44 }, kb: { x: 260, y: -180 } },
@@ -11,8 +11,8 @@ const CHAMP1 = {
     diag: { box: { x: 8,   y: -72, w: 54, h: 54 }, kb: { x: 200, y: -320 } },
   },
   q:   { cd: 4.5, speed: 950, duration: 0.2, damage: 8, kb: { x: 480, y: -220 } },
-  e:   { cd: 9, duration: 3.5, reduce: 0.5 },  // 3.5초 동안 받는 피해 50% 감소
-  ult: { cd: 30, delay: 3, radius: 220, damage: 35, kb: { x: 540, y: -420 } },
+  e:   { cd: 9, duration: 4.5, reduce: 0.5 },  // 4.5초 동안 받는 피해 50% 감소
+  ult: { cd: 30, delay: 3, radius: 120, damage: 25, kb: { x: 540, y: -420 } },
 };
 
 const Champ = {

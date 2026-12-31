@@ -1,4 +1,4 @@
-// champion8.js — 도끼맨 (도끼 투척/회전형). 수치는 CHAMP8에서 수정
+// champion8.js — X (도끼 투척/회전형). 수치는 CHAMP8에서 수정
 const AXE8_IMG = new Image();
 AXE8_IMG.src = 'asset/Axe.png';
 
@@ -28,7 +28,7 @@ const CHAMP8 = {
 };
 
 const Axe = {
-  name: '도끼맨',
+  name: 'X',
   info: '도끼 투척/회전형 · 체력 100',
   details() {
     const C = CHAMP8;

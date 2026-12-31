@@ -36,13 +36,28 @@ const UI_THEMES = {
 
 // 추후 시크릿 코드를 여기에 추가하면 자동으로 동작합니다.
 // 예: 'TESTCODE': { label: '테스트 보상', action() { ... } }
-const SECRET_CODES = {};
+const SECRET_CODES = {
+  BRAINACCEL: {
+    label: '필멸자 해금',
+    action() {
+      if (typeof refreshKits === 'function') refreshKits();
+    },
+  },
+};
 
 const Preferences = {
   STORAGE_KEY: 'game_prefs_v1',
+  BGM_TRACKS: {
+    menu: 'asset/music/' + encodeURIComponent('슈퍼 스매쉬 브로스 얼티밋 ost - 메인 테마 - game theme (320k).mp3'),
+    battle: 'asset/music/music.mp3', // 인게임 브금을 따로 추가/교체할 때 이 경로만 변경
+  },
   bgm: null,
+  _bgmTracks: {},
+  _bgmPositions: { menu: 0, battle: 0 },
+  _bgmKey: 'menu',
   _sfxCache: {},
   _bgmUnlocked: false,
+  defaultKeys: null,
 
   data: {
     colorMode: 'dark',   // 'dark' | 'light'
@@ -52,12 +67,52 @@ const Preferences = {
     sfxEnabled: true,
     sfxVolume: 0.75,
     unlockedCodes: [],
+    keys: null,
   },
 
   init() {
+    this.defaultKeys = {
+      p1: { ...CONFIG.keys.p1 },
+      p2: { ...CONFIG.keys.p2 },
+    };
+    this.data.keys = {
+      p1: { ...CONFIG.keys.p1 },
+      p2: { ...CONFIG.keys.p2 },
+    };
     this.load();
+    this.applyKeys();
     this.applyBodyTheme();
     this.initBgm();
+  },
+
+  applyKeys() {
+    if (!this.data.keys) return;
+    for (const who of ['p1', 'p2']) {
+      if (!this.data.keys[who] || !CONFIG.keys[who]) continue;
+      for (const action of Object.keys(this.defaultKeys[who])) {
+        const code = this.data.keys[who][action];
+        if (typeof code === 'string' && code) CONFIG.keys[who][action] = code;
+      }
+    }
+    if (typeof Input !== 'undefined' && Input.refreshGameKeys) Input.refreshGameKeys();
+  },
+
+  setKey(who, action, code) {
+    if (!this.data.keys?.[who] || !(action in this.defaultKeys[who])) return;
+    if (typeof code !== 'string' || !code) return;
+    this.data.keys[who][action] = code;
+    CONFIG.keys[who][action] = code;
+    if (typeof Input !== 'undefined' && Input.refreshGameKeys) Input.refreshGameKeys();
+    this.save();
+  },
+
+  resetKeys() {
+    this.data.keys = {
+      p1: { ...this.defaultKeys.p1 },
+      p2: { ...this.defaultKeys.p2 },
+    };
+    this.applyKeys();
+    this.save();
   },
 
   load() {
@@ -72,6 +127,15 @@ const Preferences = {
       if (typeof saved.sfxEnabled === 'boolean') this.data.sfxEnabled = saved.sfxEnabled;
       if (typeof saved.sfxVolume === 'number') this.data.sfxVolume = Math.max(0, Math.min(1, saved.sfxVolume));
       if (Array.isArray(saved.unlockedCodes)) this.data.unlockedCodes = saved.unlockedCodes;
+      if (saved.keys && typeof saved.keys === 'object') {
+        for (const who of ['p1', 'p2']) {
+          if (!saved.keys[who] || typeof saved.keys[who] !== 'object') continue;
+          for (const action of Object.keys(this.defaultKeys[who])) {
+            const code = saved.keys[who][action];
+            if (typeof code === 'string' && code) this.data.keys[who][action] = code;
+          }
+        }
+      }
     } catch (e) { /* 저장소 접근 불가 무시 */ }
   },
 
@@ -123,12 +187,23 @@ const Preferences = {
     this.save();
   },
 
+  createBgmAudio(src) {
+    const a = new Audio(src);
+    a.preload = 'metadata';
+    a.loop = true;
+    a.volume = this.data.bgmEnabled ? this.data.bgmVolume : 0;
+    return a;
+  },
+
   initBgm() {
     try {
-      const a = new Audio('asset/music/music.mp3');
-      a.loop = true;
-      a.volume = this.data.bgmEnabled ? this.data.bgmVolume : 0;
-      this.bgm = a;
+      this._bgmTracks = {
+        menu: this.createBgmAudio(this.BGM_TRACKS.menu),
+        battle: this.createBgmAudio(this.BGM_TRACKS.battle),
+      };
+      this._bgmPositions = { menu: 0, battle: 0 };
+      this._bgmKey = 'menu';
+      this.bgm = this._bgmTracks.menu;
       const unlock = () => {
         if (this._bgmUnlocked) return;
         this._bgmUnlocked = true;
@@ -136,7 +211,40 @@ const Preferences = {
       };
       window.addEventListener('pointerdown', unlock, { once: true });
       window.addEventListener('keydown', unlock, { once: true });
+      this.syncBgm();
     } catch (e) { /* 오디오 불가 환경 무시 */ }
+  },
+
+  switchBgm(key, opts = {}) {
+    if (!this._bgmTracks || !this._bgmTracks[key]) return;
+    const prevKey = this._bgmKey;
+    const prev = this._bgmTracks[prevKey];
+    if (prevKey === key) {
+      if (opts.restart && prev) {
+        try { prev.currentTime = 0; } catch (e) {}
+        this._bgmPositions[key] = 0;
+      }
+      this.syncBgm();
+      return;
+    }
+    if (prev) {
+      // 이전 브금의 현재 재생 위치를 저장하고 일시정지한다 (복귀 시 끊긴 위치부터 이어서 재생)
+      if (!isNaN(prev.currentTime)) this._bgmPositions[prevKey] = prev.currentTime;
+      try { prev.pause(); } catch (e) {}
+    }
+    this._bgmKey = key;
+    const next = this._bgmTracks[key];
+    this.bgm = next;
+    if (opts.restart) {
+      this._bgmPositions[key] = 0;
+      try { next.currentTime = 0; } catch (e) {}
+    } else {
+      const savedPos = this._bgmPositions[key] || 0;
+      try {
+        if (Math.abs((next.currentTime || 0) - savedPos) > 0.05) next.currentTime = savedPos;
+      } catch (e) {}
+    }
+    this.syncBgm();
   },
 
   syncBgm() {

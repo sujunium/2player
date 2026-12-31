@@ -3,17 +3,13 @@ const CHAMP14 = {
   maxHp: 110, w: 48, h: 64, moveSpeed: 240, jumpV: -760,
 
   ult: {
-    cd: 24,
+    cd: 5,
     partCount: 7,
     partDamage: 1,
     partSpeed: 980,
     partSize: 22,
     kb: { x: 320, y: -180 },
     stagger: 0.08,
-    beam: {
-      warn: 0.4, active: 0.16, total: 1.0, damage: 24,
-      width: 540, top: 110, bottom: 20, kb: { x: 460, y: -320 },
-    },
   },
 
   mk3: {
@@ -29,45 +25,50 @@ const CHAMP14 = {
     speed: 255,
     attack: { cd: 0.32, damage: 4, active: 0.14, box: { x: 12, y: -16, w: 46, h: 32 }, kb: { x: 240, y: -120 } },
     q: { cd: 6, speed: 820, duration: 0.28, damage: 5, stun: 1.2, kb: { x: 180, y: -140 } },
-    e: { cd: 7, damage: 9, speed: 660, range: 860, amp: 58, freq: 0.022, size: 20, kb: { x: 300, y: -160 } },
+    e: {
+      cd: 8, speed: 740, range: 860, amp: 58, freq: 0.022, size: 24,
+      minDist: 250, maxDist: 550, minDamage: 6, maxDamage: 18,
+      minKb: { x: 180, y: -100 }, maxKb: { x: 420, y: -260 }, maxStun: 0.6,
+    },
   },
 
   mk7: {
     label: 'Mk VII',
     speed: 265,
-    attack: { cd: 0.42, damage: 3, speed: 440, turn: 2.2, size: 18, range: 900, kb: { x: 140, y: -80 } },
-    q: { cd: 6, count: 3, interval: 0.09, damage: 2, speed: 520, turn: 6.5, size: 14, range: 420, kb: { x: 140, y: -90 } },
+    attack: { cd: 0.42, damage: 3, speed: 440, turn: 1.2, size: 18, range: 900, kb: { x: 140, y: -80 } },
+    q: { cd: 7, count: 3, interval: 0.09, damage: 2, speed: 520, turn: 2.6, size: 14, range: 420, kb: { x: 0, y: 0 } },
     e: {
       cd: 9,
-      dashDuration: 0.42,
-      dashRange: 300,
-      dashRise: 150,
+      dashDuration: 0.46,
+      dashRange: 320,
+      dashRise: 220,
       grabDamage: 2,
-      dropDamage: 6,
-      ascendSpeed: -780,
+      dropDamage: 12,
+      dropVy: 1350,
+      dropStun: 0.65,
+      ascendSpeed: -840,
       ascendTime: 0.45,
       carrySpeed: 320,
       carryTime: 2.5,
-      descendSpeed: 540,
+      descendSpeed: 960,
       recastLock: 0.25,
     },
   },
 };
 
 const IRON_SUITS = ['mk3', 'mk5', 'mk7'];
-const IRON_NEXT = { mk3: 'mk5', mk5: 'mk7', mk7: 'mk7' };
+const IRON_NEXT = { mk3: 'mk5', mk5: 'mk7', mk7: 'mk3' };
 
 const IronMan = {
   name: '아이언맨',
-  info: `슈트 진화형 (Mk III→V→VII) · 체력 ${CHAMP14.maxHp}`,
+  info: `슈트 순환형 (Mk III⇄V⇄VII) · 체력 ${CHAMP14.maxHp}`,
   details() {
     const C = CHAMP14;
     return [
-      `특성: S(궁극기)로 Mk III → Mk V → Mk VII 순 진화 · 외형 변화`,
-      `진화 궁극기(S): 사각지대 파츠 소환 · 적중 시 넉백+피해 ${C.ult.partDamage} · 쿨 ${C.ult.cd}초`,
-      `Mk VII 궁극기(S): 중앙 대형 레이저 · 피해 ${C.ult.beam.damage} · 폭 ${C.ult.beam.width}`,
+      `특성: S(궁극기)로 Mk III → Mk V → Mk VII → Mk III 순환 · 외형 변화`,
+      `슈트 전환(S): 사각지대 파츠 소환 · 적중 시 넉백+피해 ${C.ult.partDamage} · 쿨 ${C.ult.cd}초`,
       `Mk III: 손 레이저 · Q 에너지탄(선딜 0.5초) · E 이속↑ & W 비행(${C.mk3.e.duration}초)`,
-      `Mk V: 펀치 · Q 돌진 기절(${C.mk5.q.stun}초) · E sin 궤적 레이저`,
+      `Mk V: 펀치 · Q 돌진 기절(${C.mk5.q.stun}초) · E sin 궤적 레이저(비거리 비례 피해 ${C.mk5.e.minDamage}~${C.mk5.e.maxDamage}, 장거리 기절 ${C.mk5.e.maxStun}초)`,
       `Mk VII: 자동조준 에너지 칼날 · Q 유도탄 ${C.mk7.q.count}발(사거리 ${C.mk7.q.range}) · E -1/x 상승 돌진 납치/재사용 투하`,
     ];
   },
@@ -85,7 +86,6 @@ const IronMan = {
       grab: null,          // Mk VII E 낚아채기/상승/투하/하강
       transformFlash: 0,
       parts: [],           // 궁극기 파츠들
-      strike: null,        // Mk VII 대형 중앙 레이저 궁극기
       beams: [],           // Mk III 일반공격 레이저
       shots: [],
       fx: [],
@@ -132,10 +132,14 @@ const IronMan = {
       if (g.phase === 'dash') {
         g.t += dt;
         const p = Math.min(1, g.t / C.dashDuration);
-        // 정의역이 음수인 y = -1/x 곡선 형태: 초반엔 수평으로 전진하다 후반에 위로 급상승
-        const u = -1 + p * 0.85;              // [-1, -0.15]
-        const raw = -1 / u;                   // [1, 6.667]
-        const norm = (raw - 1) / (1 / 0.15 - 1); // [0, 1]
+        // 정의역이 음수인 y = -1/x 곡선 형태: 초반엔 거의 수평으로 낮게 깔려 전진하다 x->0- 부근에서 수직에 가깝게 급상승
+        const uMin = -1.0;
+        const uMax = -0.08;
+        const u = uMin + p * (uMax - uMin);
+        const raw = -1 / u;
+        const rMin = -1 / uMin;
+        const rMax = -1 / uMax;
+        const norm = (raw - rMin) / (rMax - rMin);
         const nx = g.startX + g.dir * C.dashRange * p;
         const ny = g.startY - C.dashRise * norm;
 
@@ -295,12 +299,14 @@ const IronMan = {
   releaseGrab(f, enemy) {
     const C = CHAMP14.mk7.e;
     this.damage(enemy, C.dropDamage);
-    enemy.vy = 640;
-    enemy.kx = f.facing * 120;
-    enemy.stun = Math.max(enemy.stun ?? 0, 0.35);
+    enemy.vy = C.dropVy;
+    enemy.kx = f.facing * 80;
+    enemy.stun = Math.max(enemy.stun ?? 0, C.dropStun);
     enemy.onGround = false;
     Effects.spark(enemy.x, enemy.y - enemy.h / 2, '#FFD43B', f.facing);
-    Effects.shakeReq = Math.max(Effects.shakeReq, 7);
+    Effects.shakeReq = Math.max(Effects.shakeReq, 12);
+    if (typeof Effects !== 'undefined') Effects.hitstop = Math.max(Effects.hitstop || 0, 0.05);
+    f.fx.push({ type: 'ring', x: enemy.x, y: enemy.y - enemy.h / 2, color: '#FF6B6B', r: 68, life: 0.25, max: 0.25 });
     f.grab = { phase: 'descend', t: 0, trail: [] };
     f.cd.e = C.cd;
   },
@@ -331,39 +337,15 @@ const IronMan = {
     const U = CHAMP14.ult;
     f.cd.ult = U.cd;
 
-    // 최종형태(Mk VII): 가운데(가슴 아크 리액터)에서 대형 레이저 발사 (champion2 방식)
-    if (f.suit === 'mk7') {
-      const u = U.beam;
-      f.ultTime = u.total;
-      f.strike = {
-        area: {
-          x: f.facing > 0 ? f.x : f.x - u.width,
-          y: f.y - u.top,
-          w: u.width,
-          h: u.top + u.bottom,
-        },
-        sign: f.facing,
-        time: 0,
-        fired: false,
-        hit: false,
-      };
-      f.fx.push({ type: 'ring', x: f.x, y: f.y - f.h / 2, color: '#74C0FC', r: 84, life: 0.35, max: 0.35 });
-      return;
-    }
-
-    // 슈트 진화: Mk III -> Mk V -> Mk VII
-    const nextSuit = IRON_NEXT[f.suit];
-    if (nextSuit !== f.suit) {
-      f.suit = nextSuit;
-      f.flightTime = 0;
-      f.qCharge = null;
-      f.dash = null;
-      f.missileQueue = null;
-      f.attack = null;
-      f.transformFlash = 0.55;
-    } else {
-      f.transformFlash = 0.3;
-    }
+    // 슈트 순환: Mk III -> Mk V -> Mk VII -> Mk III
+    f.suit = IRON_NEXT[f.suit];
+    f.flightTime = 0;
+    f.qCharge = null;
+    f.dash = null;
+    f.missileQueue = null;
+    f.grab = null;
+    f.attack = null;
+    f.transformFlash = 0.5;
 
     Effects.shakeReq = Math.max(Effects.shakeReq, 6);
 
@@ -595,48 +577,6 @@ const IronMan = {
       if (mq.left <= 0) f.missileQueue = null;
     }
 
-    // Mk VII 대형 중앙 레이저 궁극기 (champion2 방식: 경고 → 발사)
-    if (f.strike) {
-      const s = f.strike;
-      const u = C.ult.beam;
-      s.time += dt;
-      f.ultTime = Math.max(0, u.total - s.time);
-      if (!s.fired && s.time < u.warn) {
-        const cx = f.x + s.sign * 6;
-        const cy = f.y - f.h / 2;
-        for (let i = 0; i < 2; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const dist = 56 + Math.random() * 58;
-          f.fx.push({
-            type: 'absorb',
-            ox: Math.cos(ang) * dist,
-            oy: Math.sin(ang) * dist,
-            tx: cx, ty: cy,
-            r: 2.5 + Math.random() * 3.5,
-            color: i === 0 ? '#E7F5FF' : '#74C0FC',
-            life: 0.2, max: 0.2,
-          });
-        }
-      }
-      if (!s.fired && s.time >= u.warn - 1e-6) {
-        s.fired = true;
-        Effects.shakeReq = Math.max(Effects.shakeReq, 12);
-        for (let i = 0; i < 6; i++) {
-          Effects.spark(s.area.x + s.area.w * (i + 0.5) / 6, s.area.y + s.area.h / 2, '#74C0FC', s.sign);
-        }
-      }
-      if (s.fired && !s.hit && s.time <= u.warn + u.active && Coords.overlap(s.area, Coords.box(enemy))) {
-        s.hit = true;
-        this.damage(enemy, u.damage);
-        this.knockback(enemy, u.kb, s.sign);
-        Effects.spark(enemy.x, enemy.y - enemy.h / 2, '#E7F5FF', s.sign);
-      }
-      if (s.time >= u.total) {
-        f.strike = null;
-        f.ultTime = 0;
-      }
-    }
-
     // 궁극기 파츠 비행 업데이트 (사각지대에서 아이언맨에게 날아옴)
     if (f.parts.length > 0) {
       const targetPos = this.center(f);
@@ -725,18 +665,27 @@ const IronMan = {
 
       const box = { x: s.x - s.w / 2, y: s.y - s.h / 2, w: s.w, h: s.h };
       if (Coords.overlap(box, Coords.box(enemy))) {
-        this.damage(enemy, s.damage);
-        this.knockback(enemy, s.kb, s.dir);
-        Effects.spark(enemy.x, enemy.y - enemy.h / 2, '#4DABF7', s.dir);
-        Effects.shakeReq = Math.max(Effects.shakeReq, 5);
+        const E = CHAMP14.mk5.e;
+        const ratio = Math.max(0, Math.min(1, (s.dist - E.minDist) / Math.max(1, E.maxDist - E.minDist)));
+        const dmg = Math.round(E.minDamage + (E.maxDamage - E.minDamage) * ratio);
+        const kb = {
+          x: E.minKb.x + (E.maxKb.x - E.minKb.x) * ratio,
+          y: E.minKb.y + (E.maxKb.y - E.minKb.y) * ratio,
+        };
+        this.damage(enemy, dmg);
+        this.knockback(enemy, kb, s.dir);
+        if (ratio >= 1) {
+          enemy.stun = Math.max(enemy.stun ?? 0, E.maxStun);
+          Effects.spark(enemy.x, enemy.y - enemy.h / 2, '#FFD43B', s.dir);
+          Effects.shakeReq = Math.max(Effects.shakeReq, 10);
+          if (typeof Effects !== 'undefined') Effects.hitstop = Math.max(Effects.hitstop || 0, 0.06);
+        } else {
+          Effects.spark(enemy.x, enemy.y - enemy.h / 2, '#4DABF7', s.dir);
+          Effects.shakeReq = Math.max(Effects.shakeReq, 4 + 4 * ratio);
+        }
         return false;
       }
-      if (s.left <= 1e-6) {
-      if (s.kind === 'missile') {
-        f.fx.push({ type: 'ring', x: s.x, y: s.y, color: '#FFD43B', r: 24, life: 0.18, max: 0.18 });
-      }
-      return false;
-    }
+      if (s.left <= 1e-6) return false;
       if (s.x < b.x - 100 || s.x > b.x + b.w + 100) return false;
       return true;
     }
@@ -794,61 +743,6 @@ const IronMan = {
   },
 
   drawUnder(ctx, f) {
-    // Mk VII 유니빔 충전: champion2 사각 경고 대신 자신 주위로 에너지가 흡수되는 이펙트
-    const s = f.strike;
-    if (s && !s.fired) {
-      const p = Math.min(1, s.time / CHAMP14.ult.beam.warn);
-      const cx = f.x + s.sign * 6;
-      const cy = f.y - f.h / 2;
-      const outerR = 92 - 48 * p;
-
-      ctx.save();
-      // 외부에서 가슴 아크 리액터로 빨려 들어가는 수렴 광선들
-      const rayCount = 12;
-      for (let i = 0; i < rayCount; i++) {
-        const ang = (i / rayCount) * Math.PI * 2 + s.time * 7;
-        const rStart = outerR + 18 + Math.sin(s.time * 32 + i) * 10;
-        const rEnd = 12 + 8 * (1 - p);
-        ctx.globalAlpha = 0.28 + 0.52 * p;
-        ctx.strokeStyle = i % 2 === 0 ? '#E7F5FF' : '#74C0FC';
-        ctx.lineWidth = 2 + 2.5 * p;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang) * rStart, cy + Math.sin(ang) * rStart);
-        ctx.lineTo(cx + Math.cos(ang) * rEnd, cy + Math.sin(ang) * rEnd);
-        ctx.stroke();
-      }
-
-      // 중심으로 수축하는 이중 에너지 링
-      ctx.globalAlpha = 0.45 + 0.45 * p;
-      ctx.strokeStyle = '#74C0FC';
-      ctx.lineWidth = 3 + 3 * p;
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.globalAlpha = 0.65 + 0.3 * p;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(10, outerR * 0.58), 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 점점 밝아지고 커지는 아크 리액터 중심 코어
-      ctx.globalAlpha = 0.25 + 0.45 * p;
-      ctx.fillStyle = '#339AF0';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 18 + 24 * p, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.globalAlpha = 0.75 + 0.25 * p;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 6 + 10 * p, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
     // Mk VII E 운반 중 떨어질 위치 가이드선
     if (f.grab && (f.grab.phase === 'carry' || f.grab.phase === 'ascend')) {
       const b = f.map?.bounds ?? { y: 0, h: 540 };
@@ -1063,35 +957,6 @@ const IronMan = {
     for (const f of players) {
       if (f.kit !== this) continue;
 
-      // Mk VII 궁극기 중앙 대형 레이저 (발사 중)
-      if (f.strike && f.strike.fired) {
-        const s = f.strike;
-        const u = CHAMP14.ult.beam;
-        const fade = Math.max(0, 1 - (s.time - u.warn) / Math.max(0.01, u.total - u.warn));
-        const midY = s.area.y + s.area.h / 2;
-        const outerH = s.area.h * (0.45 + 0.55 * fade);
-        const coreH = outerH * 0.42;
-
-        ctx.save();
-        ctx.globalAlpha = 0.35 * fade;
-        ctx.fillStyle = '#339AF0';
-        ctx.fillRect(s.area.x, midY - outerH / 2, s.area.w, outerH);
-
-        ctx.globalAlpha = 0.72 * fade;
-        ctx.fillStyle = '#74C0FC';
-        ctx.fillRect(s.area.x, midY - coreH * 0.85, s.area.w, coreH * 1.7);
-
-        ctx.globalAlpha = 0.95 * fade;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(s.area.x, midY - coreH / 2, s.area.w, coreH);
-
-        // 가슴 아크 리액터 발사구 플래시
-        ctx.beginPath();
-        ctx.arc(f.x + s.sign * 10, midY, 26 + 18 * fade, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
       // Mk III 레이저(선)
       for (const bm of f.beams) {
         const k = bm.life / bm.max;
@@ -1110,17 +975,23 @@ const IronMan = {
         ctx.globalAlpha = 1;
       }
 
-      // Mk VII E 1/x 곡선 궤적
+      // Mk VII E -1/x 곡선 궤적 (외곽 글로우 + 중심선)
       if (f.grab && f.grab.trail && f.grab.trail.length > 1) {
-        ctx.globalAlpha = 0.65;
-        ctx.strokeStyle = '#FFD43B';
-        ctx.lineWidth = 5;
         ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = 0.45;
+        ctx.strokeStyle = '#FFD43B';
+        ctx.lineWidth = 10;
         ctx.beginPath();
         ctx.moveTo(f.grab.trail[0].x, f.grab.trail[0].y);
         for (let i = 1; i < f.grab.trail.length; i++) {
           ctx.lineTo(f.grab.trail[i].x, f.grab.trail[i].y);
         }
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#FFF9DB';
+        ctx.lineWidth = 3.5;
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
@@ -1156,28 +1027,29 @@ const IronMan = {
       // 투사체들
       for (const s of f.shots) {
         if (s.kind === 'sinLaser') {
-          // 궤적이 끊기지 않고 이어진 하나의 sin 레이저처럼 렌더링!
+          // 궤적이 끊기지 않고 이어진 하나의 sin 레이저처럼 렌더링! (장거리 최대 위력 구간 시 색상/굵기 강화)
+          const empowered = s.dist >= CHAMP14.mk5.e.maxDist;
           if (s.trail.length > 1) {
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-            ctx.globalAlpha = 0.5;
-            ctx.strokeStyle = '#4DABF7';
-            ctx.lineWidth = 14;
+            ctx.globalAlpha = empowered ? 0.65 : 0.5;
+            ctx.strokeStyle = empowered ? '#FFD43B' : '#4DABF7';
+            ctx.lineWidth = empowered ? 18 : 14;
             ctx.beginPath();
             ctx.moveTo(s.trail[0].x, s.trail[0].y);
             for (let i = 1; i < s.trail.length; i++) ctx.lineTo(s.trail[i].x, s.trail[i].y);
             ctx.stroke();
 
             ctx.globalAlpha = 1;
-            ctx.strokeStyle = '#E7F5FF';
-            ctx.lineWidth = 5;
+            ctx.strokeStyle = empowered ? '#FFF9DB' : '#E7F5FF';
+            ctx.lineWidth = empowered ? 6.5 : 5;
             ctx.stroke();
           }
           ctx.fillStyle = '#FFFFFF';
           ctx.beginPath();
-          ctx.arc(s.x, s.y, 10, 0, Math.PI * 2);
+          ctx.arc(s.x, s.y, empowered ? 12 : 10, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = '#339AF0';
+          ctx.strokeStyle = empowered ? '#F08C00' : '#339AF0';
           ctx.lineWidth = 3;
           ctx.stroke();
           continue;
@@ -1315,7 +1187,6 @@ const IronMan = {
     if (f.flightTime > 0) parts.push(`비행 ${f.flightTime.toFixed(1)}s`);
     if (f.qCharge) parts.push('에너지탄 충전 중');
     if (f.dash) parts.push('돌진');
-    if (f.strike) parts.push(f.strike.fired ? '유니빔 발사' : '유니빔 충전');
     if (f.grab) {
       if (f.grab.phase === 'carry' || f.grab.phase === 'ascend') parts.push('E 재사용: 투하');
       else if (f.grab.phase === 'dash') parts.push('낚아채기');

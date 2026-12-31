@@ -1,4 +1,4 @@
-// champion4.js — 폭탄 투척수 (포물선 폭격형). 수치는 CHAMP4에서 수정
+// champion4.js — 폭탄마 (포물선 폭격형). 수치는 CHAMP4에서 수정
 //
 // 특성: 폭발 피해가 폭발 중심에서의 거리에 따라 달라진다.
 //       폭발 중심에 가까울수록 최대 피해(maxDamage), 범위 끝에 가까울수록 최소 피해(minDamage).
@@ -12,14 +12,14 @@ const CHAMP4 = {
 
   // 일반 공격: 상대를 겨냥해 던지는 폭탄. 땅에 닿으면 0.5초 뒤 폭발, 사람에 닿으면 즉시 폭발
   attack: {
-    cd: 0.5, minDamage: 1, maxDamage: 3, vx: 330,
-    radius: 130, kb: { x: 300, y: -300 }, fuse: 0.5, r: 9,
+    cd: 0.7, minDamage: 1, maxDamage: 2, vx: 330,
+    radius: 130, kb: { x: 260, y: -260 }, fuse: 0.5, r: 9,
     color: '#FE7F2D', shake: 4,
   },
 
   // Q: 추적 폭탄. life 동안 상대를 따라가고, 시간이 끝나면 그 자리에서 폭발
   q: {
-    cd: 6, minDamage: 5, maxDamage: 10, vx: 240, vy: -280, speed: 300, turn: 5, life: 2,
+    cd: 6, minDamage: 5, maxDamage: 7, vx: 240, vy: -280, speed: 300, turn: 5, life: 1.5,
     radius: 130, kb: { x: 240, y: -180 }, r: 9, color: '#74c0fc', shake: 4,
   },
 
@@ -32,14 +32,14 @@ const CHAMP4 = {
 
   // S: 대형 폭탄. 넓은 범위에서 거리 비례 피해
   ult: {
-    cd: 30, minDamage: 20, maxDamage: 40, vx: 300,
+    cd: 30, minDamage: 10, maxDamage: 30, vx: 300,
     radius: 1000, kb: { x: 460, y: -320 }, fuse: 0.5, r: 15,
-    color: '#ff6b6b', shake: 10, big: true,
+    color: '#ff6b6b', shake: 24, big: true,
   },
 };
 
 const Bomber = {
-  name: '폭탄 투척수',
+  name: '폭탄마',
   info: `포물선 폭격형 · 체력 ${CHAMP4.maxHp}`,
   details() {
   const C = CHAMP4;
@@ -152,6 +152,10 @@ const Bomber = {
       life: def.big ? 0.45 : 0.35, max: def.big ? 0.45 : 0.35,
     });
     Effects.shakeReq = Math.max(Effects.shakeReq, def.shake);
+    if (def.big) {
+      Effects.shockwave(x, y, { maxR: Math.min(def.radius, 620), life: 0.6, color: '#FFD43B', width: 26 });
+      Effects.requestHitstop(0.075);
+    }
     Effects.spark(x, y, def.color, 1);
   },
 

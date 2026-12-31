@@ -1,4 +1,4 @@
-// champion6.js — 드론 조종사. 드론이 따라다니며 공격한다.
+// champion6.js — 팔콘. 드론이 따라다니며 공격한다.
 const CHAMP6 = {
   maxHp: 75, w: 48, h: 64, moveSpeed: 180, jumpV: -760,
   batteryMax: 100,
@@ -11,7 +11,7 @@ const CHAMP6 = {
 };
 
 const Drone = {
-  name: '드론 조종사',
+  name: '팔콘',
   info: `드론 운용형 · 체력 ${CHAMP6.maxHp} · 배터리 100`,
   details() {
     const C = CHAMP6;

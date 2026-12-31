@@ -1,20 +1,20 @@
 // champion7.js — 스파이더맨 (거미줄 기동형). 수치는 CHAMP7에서 수정
 const CHAMP7 = {
   maxHp: 90, w: 48, h: 64, moveSpeed: 245, jumpV: -780,
-  attack: { damage: 4, cd: 0.34, active: 0.1, kb: { x: 180, y: -120 },
+  attack: { damage: 3, cd: 0.34, active: 0.1, kb: { x: 180, y: -120 },
             box: { x: 16, y: -22, w: 54, h: 44 } },
   // Q: 연속 거미줄 2발. 맞으면 스파이더맨이 높이 도약해 자기 높이까지 적을 끌어올렸다가 바닥에 콱 내동댕이치고 기절
-  q: { cd: 5.5, count: 2, speed: 980, range: 430, size: 12, damage: 2,
+  q: { cd: 5.5, count: 2, speed: 980, range: 330, size: 12, damage: 2,
        spread: 0.055, autoAim: 0.2,
        selfJumpV: -920, hangTime: 0.14, liftTime: 0.36, pullRate: 14,
-       slamSpeed: 1200, slamDamage: 4, stun: 0.85 },
+       slamSpeed: 1200, slamDamage: 4, stun: 0.5 },
   // E: 슬링샷 킥. 도약 후 빠른 거미줄을 쏘고, 맞으면 이어진 거미줄을 타고 날아가 발차기
-  e: { cd: 7.5, jumpV: -680, jumpTime: 0.18, jumpGravity: 1400,
+  e: { cd: 8, jumpV: -680, jumpTime: 0.18, jumpGravity: 1400,
        webCount: 2, webSpeed: 1180, range: 420, size: 11, damage: 2,
        latchTimeout: 0.45, pullSpeed: 980, pullTimeout: 0.7,
        kickDamage: 7, kickKb: { x: 300, y: -200 }, kickRange: 72 },
   // S: 웹 블로섬. 공중으로 도약해 회전하며 사방으로 팽팽한 거미줄 줄기를 연속 발사 (벽/바닥에 꽂히고 둔화)
-  ult: { cd: 19, jumpV: -760, waves: 4, interval: 0.09, count: 10,
+  ult: { cd: 21, jumpV: -760, waves: 4, interval: 0.09, count: 10,
          speed: 1150, range: 520, size: 10, damage: 2.5,
          stickTime: 0.26, kb: { x: 95, y: -60 },
          slow: 0.35, slowTime: 1.2 },
@@ -388,8 +388,9 @@ const Spider = {
       this.spawnWebSplat(owner, f.x, f.y - 2, 54, 1.2);
       Effects.dust(f.x, f.y, 16);
       Effects.ring(f.x, f.y - 6, '#EAECF0', 76, 0.3, 5);
-      Effects.shakeReq = Math.max(Effects.shakeReq, 7);
-      Effects.requestHitstop(0.05);
+      Effects.shockwave(f.x, f.y - 6, { maxR: 280, life: 0.45, color: '#EAECF0', width: 16 });
+      Effects.shakeReq = Math.max(Effects.shakeReq, 18);
+      Effects.requestHitstop(0.065);
       f.webSlam = null;
       return;
     }

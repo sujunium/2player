@@ -2,8 +2,10 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>2P 능력자 배틀</title>
-  <link rel="stylesheet" href="asset/fonts/web/static/pretendard-subset.css">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B1220'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='28' fill='%23FFB900'%3E2P%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="asset/fonts/web/static/pretendard-subset.css?v=1.31">
   <style>
     /* 기본 글꼴: Pretendard (pretendard-subset.css) / 제목·강조용: SB Aggro (로컬 파일, 오프라인 가능) */
     @font-face {
@@ -31,11 +33,77 @@
       justify-content: center;
       align-items: center;
       height: 100vh;
+      overflow: hidden;
+      user-select: none;
     }
     canvas {
       max-width: 96vw;
       max-height: 96vh;
       background: #000;
+    }
+
+    /* 초기 로딩 화면 */
+    #loadingOverlay {
+      position: fixed;
+      inset: 0;
+      background: #0B1220;
+      color: #F8FAFC;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      z-index: 10000;
+      transition: opacity 0.25s ease;
+    }
+    #loadingOverlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loading-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #FFB900;
+    }
+    .loading-sub {
+      font-size: 13px;
+      color: #CBD5E1;
+    }
+
+    /* 모바일/좁은 화면 안내 배너 (로컬 키보드 2인용 전용) */
+    #mobileNotice {
+      display: none;
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 90vw;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(11, 18, 32, 0.92);
+      border: 1px solid rgba(255, 185, 0, 0.55);
+      color: #F8FAFC;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      align-items: center;
+      gap: 10px;
+      z-index: 10001;
+    }
+    #mobileNotice button {
+      background: #FFB900;
+      color: #0B1220;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    @media (hover: none) and (pointer: coarse), (max-width: 640px) {
+      #mobileNotice { display: flex; }
     }
 
     /* 피격 피해량 표시 */
@@ -77,72 +145,94 @@
   </style>
 </head>
 <body>
+  <div id="loadingOverlay" aria-live="polite">
+    <div class="loading-title">2P 능력자 배틀</div>
+    <div class="loading-sub">게임을 불러오는 중...</div>
+  </div>
+
+  <div id="mobileNotice" role="status">
+    <span>이 게임은 PC 키보드 로컬 2인용 게임입니다. 데스크톱 환경에서 플레이해 주세요.</span>
+    <button type="button" onclick="this.parentElement.style.display='none'">닫기</button>
+  </div>
+
   <canvas id="game"></canvas>
 
   <!-- 의존 순서대로 로드한다. 아래 순서를 바꾸지 않는다. -->
   <!-- engine -->
-  <script src="engine/config.js"></script>
-  <script src="engine/preferences.js"></script>
-  <script src="engine/coords.js"></script>
-  <script src="engine/camera.js"></script>
-  <script src="engine/verticalCamera.js"></script>
-  <script src="engine/input.js"></script>
-  <script src="engine/championKit.js"></script>
-  <script src="engine/world.js"></script>
-  <script src="engine/damageNumbers.js"></script>
+  <script src="engine/config.js?v=1.31"></script>
+  <script src="engine/preferences.js?v=1.31"></script>
+  <script src="engine/stats.js?v=1.31"></script>
+  <script src="engine/coords.js?v=1.31"></script>
+  <script src="engine/camera.js?v=1.31"></script>
+  <script src="engine/verticalCamera.js?v=1.31"></script>
+  <script src="engine/input.js?v=1.31"></script>
+  <script src="engine/championKit.js?v=1.31"></script>
+  <script src="engine/bossMode.js?v=1.31"></script>
+  <script src="engine/world.js?v=1.31"></script>
+  <script src="engine/damageNumbers.js?v=1.31"></script>
   <!-- data -->
-  <script src="maps/map1.js"></script>
-  <script src="maps/map2.js"></script>
-  <script src="maps/map3.js"></script>
-  <script src="maps/map4.js"></script>
-  <script src="maps/map5.js"></script>
-  <script src="maps/map6.js"></script>
-  <script src="maps/map7.js"></script>
-  <script src="maps/map8.js"></script>
-  <script src="maps/map9.js"></script>
-  <script src="maps/map10.js"></script>
-  <script src="maps/map11.js"></script>
-  <script src="maps/maps.js"></script>
-  <script src="design/theme.js"></script>
-  <script src="design/theme2.js"></script>
-  <script src="design/theme3.js"></script>
-  <script src="design/theme4.js"></script>
-  <script src="design/theme5.js"></script>
-  <script src="design/theme6.js"></script>
-  <script src="design/theme7.js"></script>
-  <script src="design/theme8.js"></script>
-  <script src="design/theme9.js"></script>
-  <script src="design/theme10.js"></script>
-  <script src="design/theme11.js"></script>
-  <script src="design/effects.js"></script>
-  <script src="design/championVisuals.js"></script>
-  <script src="design/arenaView.js"></script>
-  <script src="champions/champion1.js"></script>
-  <script src="champions/champion2.js"></script>
-  <script src="champions/champion3.js"></script>
-  <script src="champions/champion4.js"></script>
-  <script src="champions/champion5.js"></script>
-  <script src="champions/champion6.js"></script>
-<script src="champions/champion7.js"></script>
-  <script src="champions/champion8.js"></script>
-  <script src="champions/champion9.js"></script>
-  <script src="champions/champion10.js"></script>
-  <script src="champions/champion11.js"></script>
-  <script src="champions/champion12.js"></script>
-  <script src="champions/champion13.js"></script>
-  <script src="champions/champion14.js"></script>
-  <script src="champions/champion15.js"></script>
-  <script src="champions/kits.js"></script>
+  <script src="maps/map1.js?v=1.31"></script>
+  <script src="maps/map2.js?v=1.31"></script>
+  <script src="maps/map3.js?v=1.31"></script>
+  <script src="maps/map4.js?v=1.31"></script>
+  <script src="maps/map5.js?v=1.31"></script>
+  <script src="maps/map6.js?v=1.31"></script>
+  <script src="maps/map7.js?v=1.31"></script>
+  <script src="maps/map8.js?v=1.31"></script>
+  <script src="maps/map9.js?v=1.31"></script>
+  <script src="maps/map10.js?v=1.31"></script>
+  <script src="maps/map11.js?v=1.31"></script>
+  <script src="maps/map12.js?v=1.31"></script>
+  <script src="maps/map13.js?v=1.31"></script>
+  <script src="maps/map14.js?v=1.31"></script>
+  <script src="maps/map15.js?v=1.31"></script>
+  <script src="maps/maps.js?v=1.31"></script>
+  <script src="design/theme.js?v=1.31"></script>
+  <script src="design/theme2.js?v=1.31"></script>
+  <script src="design/theme3.js?v=1.31"></script>
+  <script src="design/theme4.js?v=1.31"></script>
+  <script src="design/theme5.js?v=1.31"></script>
+  <script src="design/theme6.js?v=1.31"></script>
+  <script src="design/theme7.js?v=1.31"></script>
+  <script src="design/theme8.js?v=1.31"></script>
+  <script src="design/theme9.js?v=1.31"></script>
+  <script src="design/theme10.js?v=1.31"></script>
+  <script src="design/theme11.js?v=1.31"></script>
+  <script src="design/theme12.js?v=1.31"></script>
+  <script src="design/theme13.js?v=1.31"></script>
+  <script src="design/theme14.js?v=1.31"></script>
+  <script src="design/theme15.js?v=1.31"></script>
+  <script src="design/effects.js?v=1.31"></script>
+  <script src="design/championVisuals.js?v=1.31"></script>
+  <script src="design/arenaView.js?v=1.31"></script>
+  <script src="champions/champion1.js?v=1.31"></script>
+  <script src="champions/champion2.js?v=1.31"></script>
+  <script src="champions/champion3.js?v=1.31"></script>
+  <script src="champions/champion4.js?v=1.31"></script>
+  <script src="champions/champion5.js?v=1.31"></script>
+  <script src="champions/champion6.js?v=1.31"></script>
+  <script src="champions/champion7.js?v=1.31"></script>
+  <script src="champions/champion8.js?v=1.31"></script>
+  <script src="champions/champion9.js?v=1.31"></script>
+  <script src="champions/champion10.js?v=1.31"></script>
+  <script src="champions/champion11.js?v=1.31"></script>
+  <script src="champions/champion12.js?v=1.31"></script>
+  <script src="champions/champion13.js?v=1.31"></script>
+  <script src="champions/champion14.js?v=1.31"></script>
+  <script src="champions/champion15.js?v=1.31"></script>
+  <script src="champions/champion16.js?v=1.31"></script>
+  <script src="champions/champion17.js?v=1.31"></script>
+  <script src="champions/kits.js?v=1.31"></script>
   <!-- scenes -->
-  <script src="engine/sceneManager.js"></script>
-  <script src="scenes/homeScene.js"></script>
-  <script src="scenes/preferencesScene.js"></script>
-  <script src="scenes/selectScene.js"></script>
-  <script src="scenes/settingsScene.js"></script>
-  <script src="scenes/commandMapScene.js"></script>
-  <script src="scenes/resultScene.js"></script>
-  <script src="scenes/battleScene.js"></script>
+  <script src="engine/sceneManager.js?v=1.31"></script>
+  <script src="scenes/homeScene.js?v=1.31"></script>
+  <script src="scenes/preferencesScene.js?v=1.31"></script>
+  <script src="scenes/selectScene.js?v=1.31"></script>
+  <script src="scenes/settingsScene.js?v=1.31"></script>
+  <script src="scenes/commandMapScene.js?v=1.31"></script>
+  <script src="scenes/resultScene.js?v=1.31"></script>
+  <script src="scenes/battleScene.js?v=1.31"></script>
   <!-- entry -->
-  <script src="main.js"></script>
+  <script src="main.js?v=1.31"></script>
 </body>
 </html>

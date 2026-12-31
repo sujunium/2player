@@ -20,10 +20,22 @@ const ChampionKit = {
       set(v) {
         const prev = state.hp;
         let next = Math.max(0, v);
-        if (next < prev && p._noDamage) return;
+        if (next < prev && (p._noDamage || p.invuln > 0)) return;
+        if (next < prev && !p._isEnvDamage && p.kit.onIncomingDamage && p.kit.onIncomingDamage(p, prev - next, p._attacker)) return;
+        if (next < prev && p._attacker && p._attacker.dmgOutMult && p._attacker.dmgOutMult !== 1 && !p._isEnvDamage) {
+          const loss = (prev - next) * p._attacker.dmgOutMult;
+          next = Math.max(0, prev - loss);
+        }
         if (next < prev && p.dmgReduceTime > 0 && p.dmgReduce > 0) {
           const loss = prev - next;
           next = Math.max(0, prev - loss * (1 - p.dmgReduce));
+        }
+        if (next < prev && p._attacker && p._attacker.dmgOutReduceTime > 0 && p._attacker.dmgOutReduce > 0 && !p._isEnvDamage) {
+          const loss = Math.max(0, (prev - next) - p._attacker.dmgOutReduce);
+          next = prev - loss;
+        }
+        if (next < prev && p.dmgTakenAdd > 0 && !p._isEnvDamage) {
+          next = Math.max(0, next - p.dmgTakenAdd);
         }
         state.hp = next;
         if (next < prev) ChampionKit.flushDamage(p, prev - next, state);
@@ -36,7 +48,12 @@ const ChampionKit = {
       set(v) {
         const prev = state.shield;
         const next = Math.max(0, v);
-        if (next < prev && p._noDamage) return;
+        if (next < prev && (p._noDamage || p.invuln > 0)) return;
+        if (next < prev && !p._isEnvDamage && p.kit.onIncomingDamage && p.kit.onIncomingDamage(p, prev - next, p._attacker)) return;
+        if (next < prev && p._attacker && p._attacker.dmgOutMult && p._attacker.dmgOutMult !== 1 && !p._isEnvDamage) {
+          const loss = (prev - next) * p._attacker.dmgOutMult;
+          next = Math.max(0, prev - loss);
+        }
         state.shield = next;
         if (next < prev) state.pendingAbsorb += prev - next;
       },
@@ -60,6 +77,9 @@ const ChampionKit = {
     if (typeof DamageTracker !== 'undefined' && DamageTracker.onDamage) {
       DamageTracker.onDamage(target, hpLoss, absorbed, { crit });
     }
+    if (target.isBoss && typeof BossMode !== 'undefined' && BossMode.recordDamage) {
+      BossMode.recordDamage(target, hpLoss + absorbed);
+    }
   },
 
   defaults: {
@@ -75,6 +95,7 @@ const ChampionKit = {
     details() { return []; },
     slowOn() { return 0; },
     onQHit() {},
+    onIncomingDamage() { return false; },
   },
 
   register(kit) {

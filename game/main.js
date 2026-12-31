@@ -23,20 +23,31 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// 폰트(Pretendard 본문 + SB Aggro 제목)를 먼저 받아 둔 뒤 게임을 시작한다. 오프라인이어도 로컬 폰트 파일을 쓴다
+function hideLoadingOverlay() {
+  const overlay = document.getElementById('loadingOverlay');
+  if (!overlay) return;
+  overlay.classList.add('hidden');
+  setTimeout(() => { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 300);
+}
+
+// 폰트(Pretendard 본문 + SB Aggro 제목)를 최대 1.2초까지만 대기한 뒤 게임을 시작한다.
+// 느린 네트워크에서도 로딩이 무한정 멈추지 않고, 폰트가 준비되면 즉시 교체된다.
 async function boot() {
   if (typeof document !== 'undefined' && document.fonts) {
     try {
-      await Promise.all(['16px Pretendard', 'bold 12px Pretendard', 'bold 14px Pretendard', 'bold 16px Pretendard',
+      const fontLoad = Promise.all(['16px Pretendard', 'bold 12px Pretendard', 'bold 14px Pretendard', 'bold 16px Pretendard',
         'bold 36px SB Aggro', 'bold 32px SB Aggro', 'bold 48px SB Aggro']
-        .map(f => document.fonts.load(f, '가나다')));
-      await document.fonts.ready;
+        .map(f => document.fonts.load(f, '가나다'))).then(() => document.fonts.ready);
+      const timeout = new Promise(resolve => setTimeout(resolve, 1200));
+      await Promise.race([fontLoad, timeout]);
     } catch (e) { /* 폰트를 못 받아도 기본 글꼴로 진행 */ }
   }
   setupCanvas();
   Preferences.init();
+  Stats.init();
   Input.init();
   SceneManager.change(HomeScene);
+  hideLoadingOverlay();
 
   last = performance.now();
   requestAnimationFrame(frame);

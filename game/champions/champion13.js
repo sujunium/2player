@@ -1,8 +1,7 @@
-// champion13.js — 서부의 총잡이 (리볼버 탄창형). 수치는 CHAMP13에서 수정
+// champion13.js — 건슬링어 (리볼버 탄창형). 수치는 CHAMP13에서 수정
 const CHAMP13 = {
   maxHp: 90, w: 48, h: 64, moveSpeed: 230, jumpV: -760,
-  ammoMax: 12,
-  reloadHold: 0.3,
+  ammoMax: 6,
   reloadPer: 0.4,
   attack: { damage: 3, cd: 0.18, speed: 900, size: 6, range: 700, kb: { x: 120, y: -40 } },
   q: { cd: 6, speed: 620, duration: 0.18, ammoGain: 3 },
@@ -11,12 +10,12 @@ const CHAMP13 = {
 };
 
 const Gunslinger = {
-  name: '서부의 총잡이',
+  name: '건슬링어',
   info: `리볼버 탄창형 · 체력 ${CHAMP13.maxHp}`,
   details() {
     const C = CHAMP13;
     return [
-      `특성: 탄창 ${C.ammoMax}발 · 일반공격 1발 소모 · Q로 ${C.q.ammoGain}발 보충`,
+      `특성: 탄창 ${C.ammoMax}발 · 일반공격 1발 소모 · 탄 소진 시 공격 키로 장전`,
       `공격: 리볼버 사격 · 피해 ${C.attack.damage} · 쿨 ${C.attack.cd}초`,
       `Q: 백스텝 리로드 · 탄환 ${C.q.ammoGain}발 보충 · 쿨 ${C.q.cd}초`,
       `E: 리드 스톰 · 짝수 탄환 필요 · 개당 피해 ${C.attack.damage + C.e.damageBonus}`,
@@ -30,7 +29,6 @@ const Gunslinger = {
       stun: 0,
       ammo: CHAMP13.ammoMax,
       reload: null,
-      reloadHold: 0,
       leadStorm: null,
       deadEye: null,
       backstep: null,
@@ -66,9 +64,8 @@ const Gunslinger = {
   cast(f, input, enemy) {
     const C = CHAMP13;
 
-    if (f.reload && (input.attack || input.skillQ || input.skillE || input.ultimate)) {
+    if (f.reload && ((input.attack && f.ammo > 0) || input.skillQ || input.skillE || input.ultimate)) {
       f.reload = null;
-      f.reloadHold = 0;
     }
 
     if (f.leadStorm || f.deadEye) {
@@ -84,7 +81,6 @@ const Gunslinger = {
       f.backstep = { timer: C.q.duration, max: C.q.duration };
       f.ammo = Math.min(C.ammoMax, f.ammo + C.q.ammoGain);
       f.reload = null;
-      f.reloadHold = 0;
       Effects.dust(f.x, f.y, 8);
     }
 
@@ -93,14 +89,12 @@ const Gunslinger = {
       f.leadStorm = { left: f.ammo, timer: 0, interval: C.e.interval, damage: C.attack.damage + C.e.damageBonus };
       f.ammo = 0;
       f.reload = null;
-      f.reloadHold = 0;
     }
 
     if (input.ultimate && f.cd.ult <= 0 && !f.deadEye && !f.leadStorm) {
       f.cd.ult = C.ult.cd;
       f.deadEye = { phase: 'aim', timer: C.ult.aimTime, max: C.ult.aimTime };
       f.reload = null;
-      f.reloadHold = 0;
     }
   },
 
@@ -148,53 +142,28 @@ const Gunslinger = {
       }
     }
 
-    // 장전 취소 조건
-    if (f.reload && !f.reload.completing && input.attack) {
-      f.reload = null;
-      f.reloadHold = 0;
-    }
-
-    // 장전 처리
+    // 장전 처리 (탄이 0발일 때 공격 키로 장전 시작)
     if (f.reload) {
       if (f.reload.completing) {
         f.reload.completeTimer -= dt;
         if (f.reload.completeTimer <= 0) f.reload = null;
+      } else if (input.skillQ || input.skillE || input.ultimate) {
+        f.reload = null;
       } else {
-        if (!input.attackHeld) {
-          f.reload = null;
-          f.reloadHold = 0;
-        } else if (input.skillQ || input.skillE || input.ultimate) {
-          f.reload = null;
-          f.reloadHold = 0;
-        } else {
-          f.reload.progress += dt / C.reloadPer;
-          if (f.reload.progress >= 1) {
-            f.ammo = Math.min(C.ammoMax, f.ammo + 1);
-            f.reload.progress = 0;
-            if (f.ammo >= C.ammoMax) {
-              f.reload.completing = true;
-              f.reload.active = false;
-              f.reload.completeTimer = 0.25;
-              f.reload.progress = 1;
-            }
+        f.reload.progress += dt / C.reloadPer;
+        if (f.reload.progress >= 1) {
+          f.ammo = Math.min(C.ammoMax, f.ammo + 1);
+          f.reload.progress = 0;
+          if (f.ammo >= C.ammoMax) {
+            f.reload.completing = true;
+            f.reload.active = false;
+            f.reload.completeTimer = 0.25;
+            f.reload.progress = 1;
           }
         }
       }
-    } else {
-      if (input.attackHeld && !f.leadStorm && !f.deadEye && !f.backstep) {
-        if (f.ammo <= 0) {
-          f.reload = { active: true, progress: 0, completing: false, completeTimer: 0 };
-          f.reloadHold = 0;
-        } else {
-          f.reloadHold += dt;
-          if (f.reloadHold >= C.reloadHold) {
-            f.reload = { active: true, progress: 0, completing: false, completeTimer: 0 };
-            f.reloadHold = 0;
-          }
-        }
-      } else {
-        f.reloadHold = 0;
-      }
+    } else if (input.attack && f.ammo <= 0 && !f.leadStorm && !f.deadEye && !f.backstep) {
+      f.reload = { active: true, progress: 0, completing: false, completeTimer: 0 };
     }
   },
 

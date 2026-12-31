@@ -2,29 +2,22 @@
 const CLUB = { blue: '#443199', purple: '#792CA2', pink: '#C13383', coral: '#E05454', ink: '#0d0820' };
 // 경로는 index.html이 있는 폴더 기준
 const CLUB_GIF = 'asset/oia-uia.gif';
-const CLUB_MUSIC = 'asset/music/music.mp3';
-const CLUB_VOLUME = 0.5;   // 음악 크기 (0~1)
 const LASER_ALPHA = 0.3;   // 레이저 투명도 (0~1)
 const SCREEN = { x: 300, y: 80, w: 360, h: 240 };  // 이스터에그 화면 (월드 좌표)
 
 const ClubTheme = {
   time: 0,
   map: null,
-  music: null,
   gif: null,
   playedRound: 0,
 
   init(map) {
     this.map = map;
-    if (this.music) return;
-    this.music = new Audio(CLUB_MUSIC);
-    this.music.loop = true;
-    this.music.volume = CLUB_VOLUME;
+    if (this.gif) return;
     this.gif = document.createElement('img');  // 캔버스는 GIF의 첫 장면만 그리므로 화면 뒤에 따로 둔다
     this.gif.src = CLUB_GIF;
     this.gif.style.cssText = 'position:fixed;display:none;z-index:-1;object-fit:contain;background:#000;pointer-events:none;';
     document.body.appendChild(this.gif);
-    setInterval(() => { if (!this.inBattle()) this.stop(); }, 100);  // 전투를 벗어나면 정리
   },
 
   inBattle() {
@@ -32,23 +25,28 @@ const ClubTheme = {
   },
 
   stop() {
-    if (!this.music.paused) this.music.pause();
     this.hideScreen();
   },
 
   hideScreen() {
-    this.gif.style.display = 'none';
-    ctx.canvas.style.background = '';
+    if (this.gif) this.gif.style.display = 'none';
+    if (typeof ctx !== 'undefined' && ctx.canvas) ctx.canvas.style.background = '';
   },
 
   update(dt) {
     this.time += dt;
-    if (!this.inBattle()) return;
+    if (!this.inBattle()) {
+      this.hideScreen();
+      return;
+    }
     if (this.playedRound !== this.map.round) {
       this.playedRound = this.map.round;
-      this.music.currentTime = 0;
+      // 전역 Preferences.bgm을 공유해 중복 재생을 막고 사용자 볼륨/음소거 설정을 따른다
+      if (typeof Preferences !== 'undefined' && Preferences.bgm && Preferences.data.bgmEnabled && Preferences.data.bgmVolume > 0) {
+        try { Preferences.bgm.currentTime = 0; } catch (e) {}
+        Preferences.syncBgm();
+      }
     }
-    if (this.music.paused) this.music.play().catch(() => {});  // 파일이 없으면 소리 없이 진행
   },
 
   // 리듬에 맞춰 0~1로 출렁이는 값

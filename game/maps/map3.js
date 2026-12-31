@@ -60,6 +60,7 @@ const MAP3 = {
       f.vx = 0; f.vy = 0; f.kx = 0;
       f.onGround = true;
       if (f.dash) f.dash = null;
+      f.invuln = Math.max(f.invuln ?? 0, 0.5);
     });
   },
 
