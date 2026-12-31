@@ -527,12 +527,17 @@ const Aura = {
         ctx.globalAlpha = 1;
       }
 
-      // Aura 조각들
+      // Aura 조각들 (플레이어 색상으로 P1/P2 구분)
+      const isP1 = typeof PLAYER_COLORS !== 'undefined' ? f.color === PLAYER_COLORS[0] : true;
+      const shardFill = isP1 ? '#8B5CF6' : '#C026D3';
+      const shardPullFill = isP1 ? '#BFDBFE' : '#FBCFE8';
+      const shardTrail = isP1 ? '#93C5FD' : '#F9A8D4';
+      const shardStroke = f.color || (isP1 ? '#3B82F6' : '#EF4444');
       for (const s of f.shards) {
         // 사인파 / 회수 잔상 트레일
         if (s.trail.length > 1) {
           ctx.globalAlpha = s.state === 'outward' ? 0.65 : 0.45;
-          ctx.strokeStyle = s.state === 'outward' ? '#A78BFA' : '#DDD6FE';
+          ctx.strokeStyle = s.state === 'outward' ? shardFill : shardTrail;
           ctx.lineWidth = s.state === 'outward' ? 3 : 3.5;
           ctx.beginPath();
           ctx.moveTo(s.trail[s.trail.length - 1].x, s.trail[s.trail.length - 1].y);
@@ -543,13 +548,13 @@ const Aura = {
           ctx.globalAlpha = 1;
         }
 
-        // 마름모꼴 보라색 Aura 조각
+        // 마름모꼴 Aura 조각
         ctx.save();
         ctx.translate(s.x, s.y);
         ctx.rotate(s.age * 2.5);
-        ctx.fillStyle = s.state === 'pulling' ? '#DDD6FE' : '#8B5CF6';
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 1.6;
+        ctx.fillStyle = s.state === 'pulling' ? shardPullFill : shardFill;
+        ctx.strokeStyle = shardStroke;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(0, -10);
         ctx.lineTo(7, 0);
