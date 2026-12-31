@@ -10,17 +10,45 @@ function setupCanvas() {
   canvas.height = preset.viewH;
 }
 
+function scheduleNextFrame() {
+  if (typeof CrashLogger !== 'undefined' && CrashLogger.paused) return;
+  requestAnimationFrame(frame);
+}
+
+function resumeLoop() {
+  acc = 0;
+  last = performance.now();
+  scheduleNextFrame();
+}
+
 function frame(now) {
+  if (typeof CrashLogger !== 'undefined' && CrashLogger.paused) return;
+
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   acc += dt;
-  while (acc >= FIXED_DT) {
-    SceneManager.update(FIXED_DT);
-    acc -= FIXED_DT;
+
+  try {
+    while (acc >= FIXED_DT) {
+      SceneManager.update(FIXED_DT);
+      acc -= FIXED_DT;
+    }
+  } catch (err) {
+    acc = 0;
+    if (typeof CrashLogger !== 'undefined') CrashLogger.capture(err, 'frame:update');
+    return;
   }
-  SceneManager.frame(dt);
-  SceneManager.render(ctx);
-  requestAnimationFrame(frame);
+
+  try {
+    SceneManager.frame(dt);
+    SceneManager.render(ctx);
+  } catch (err) {
+    if (typeof CrashLogger !== 'undefined') CrashLogger.capture(err, 'frame:render');
+    return;
+  }
+
+  if (typeof CrashLogger !== 'undefined') CrashLogger.tickFrame();
+  scheduleNextFrame();
 }
 
 function hideLoadingOverlay() {
@@ -33,24 +61,37 @@ function hideLoadingOverlay() {
 // 폰트(Pretendard 본문 + SB Aggro 제목)를 최대 1.2초까지만 대기한 뒤 게임을 시작한다.
 // 느린 네트워크에서도 로딩이 무한정 멈추지 않고, 폰트가 준비되면 즉시 교체된다.
 async function boot() {
-  if (typeof document !== 'undefined' && document.fonts) {
-    try {
-      const fontLoad = Promise.all(['16px Pretendard', 'bold 12px Pretendard', 'bold 14px Pretendard', 'bold 16px Pretendard',
-        'bold 36px SB Aggro', 'bold 32px SB Aggro', 'bold 48px SB Aggro']
-        .map(f => document.fonts.load(f, '가나다'))).then(() => document.fonts.ready);
-      const timeout = new Promise(resolve => setTimeout(resolve, 1200));
-      await Promise.race([fontLoad, timeout]);
-    } catch (e) { /* 폰트를 못 받아도 기본 글꼴로 진행 */ }
+  if (typeof CrashLogger !== 'undefined') {
+    CrashLogger.init({ onResume: resumeLoop });
   }
-  setupCanvas();
-  Preferences.init();
-  Stats.init();
-  Input.init();
-  SceneManager.change(HomeScene);
-  hideLoadingOverlay();
 
-  last = performance.now();
-  requestAnimationFrame(frame);
+  try {
+    if (typeof document !== 'undefined' && document.fonts) {
+      try {
+        const fontLoad = Promise.all(['16px Pretendard', 'bold 12px Pretendard', 'bold 14px Pretendard', 'bold 16px Pretendard',
+          'bold 36px SB Aggro', 'bold 32px SB Aggro', 'bold 48px SB Aggro']
+          .map(f => document.fonts.load(f, '가나다'))).then(() => document.fonts.ready);
+        const timeout = new Promise(resolve => setTimeout(resolve, 1200));
+        await Promise.race([fontLoad, timeout]);
+      } catch (e) { /* 폰트를 못 받아도 기본 글꼴로 진행 */ }
+    }
+    setupCanvas();
+    Preferences.init();
+    Stats.init();
+    Input.init();
+    SceneManager.change(HomeScene);
+    hideLoadingOverlay();
+
+    last = performance.now();
+    scheduleNextFrame();
+  } catch (err) {
+    hideLoadingOverlay();
+    if (typeof CrashLogger !== 'undefined') {
+      CrashLogger.capture(err, 'boot');
+    } else {
+      throw err;
+    }
+  }
 }
 
 let last = 0;
